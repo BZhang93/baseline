@@ -1,7 +1,9 @@
 // Per-user AI rate limit (review H4). The AI actions call a paid LLM; without a
 // cap, one authenticated user (a script, a runaway retry loop, or deliberate
 // abuse) can run up unbounded spend. This bounds calls per user per fixed
-// window (up to 2x the limit can land across a window boundary). Imported only from the "use server" actions (server-only by usage; the
+// window (up to 2x the limit can land across a window boundary).
+//
+// Imported only from the "use server" actions (server-only by usage; the
 // `import "server-only"` marker is omitted so the pure logic stays unit-testable,
 // matching plan-intent.ts / rationale.ts).
 //
@@ -22,7 +24,7 @@ export interface RateDecision {
   retryAfterSeconds?: number; // present when !ok
 }
 
-// Sliding fixed-window decision: given the previous window state and `now`,
+// Fixed-window decision: given the previous window state and `now`,
 // return the next state plus whether this call is allowed. Pure — exported for
 // tests. A new window starts when there's no prior state or the window elapsed.
 export function decideRate(

@@ -144,11 +144,16 @@ export async function loadData(
   // partial load — e.g. the July-only seed, whose events all carry edition 2026 —
   // would prune by year and silently delete the rest of the season's calendar
   // (Aug–Nov), which shares the same edition. We still never drop an event a saved
-  // schedule references (ScheduleItem has no cascade). Cutoff / accommodation /
+  // schedule references (ScheduleItem has no cascade). Deliberate tradeoff: the
+  // window comes from the events still in the source, so an event dropped from
+  // the very start/end of the range falls outside it and is NOT pruned — we err
+  // toward keeping data over risking another over-delete. Remove such stragglers
+  // by hand, or add declared coverage to the source if this becomes common. Cutoff / accommodation /
   // dining rows cascade with the tournament.
   const editions = [...new Set(tournaments.map((t) => t.edition))];
-  if (prune && tournaments.length > 0) {
-    const startMs = tournaments.map((t) => t.startDate.getTime());
+  // Unparseable dates are ignored so one bad row can't turn the window into NaN.
+  const startMs = tournaments.map((t) => t.startDate.getTime()).filter(Number.isFinite);
+  if (prune && startMs.length > 0) {
     const windowStart = new Date(Math.min(...startMs));
     const windowEnd = new Date(Math.max(...startMs));
     const sourceKeys = new Set(tournaments.map((t) => `${t.name}::${t.edition}`));
