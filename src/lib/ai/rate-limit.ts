@@ -1,13 +1,14 @@
 // Per-user AI rate limit (review H4). The AI actions call a paid LLM; without a
 // cap, one authenticated user (a script, a runaway retry loop, or deliberate
-// abuse) can run up unbounded spend. This bounds calls per user per rolling
-// window. Imported only from the "use server" actions (server-only by usage; the
+// abuse) can run up unbounded spend. This bounds calls per user per fixed
+// window (up to 2x the limit can land across a window boundary). Imported only from the "use server" actions (server-only by usage; the
 // `import "server-only"` marker is omitted so the pure logic stays unit-testable,
 // matching plan-intent.ts / rationale.ts).
 //
 // The decision logic (`decideRate`) is pure and unit-tested. The store below is
-// an in-process Map: it caps bursts per server instance, which is adequate for
-// the current single-region deployment. For multi-instance/serverless scale,
+// an in-process Map: it caps bursts per server instance only. On serverless
+// (Vercel) each instance has its own Map and it resets on cold start, so this is
+// best-effort abuse mitigation, NOT a hard spend cap. For real enforcement,
 // swap `store` for a shared backend (Redis or a Postgres counter) keyed by the
 // same playerId — the check logic does not change.
 

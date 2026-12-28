@@ -40,9 +40,11 @@ export async function loadIntoDatabase(
 // validate→promote gate can check the data first without fetching twice.
 //
 // `prune` (default true) deletes events removed from the source (BRA-113). It
-// assumes `data` is the COMPLETE set for the editions it covers, so a partial
-// load (e.g. a single-tour ingest) MUST pass `prune: false` — otherwise it would
-// delete the editions' other events that just aren't in this partial source.
+// assumes `data` is the COMPLETE set (all tours) for the date window it spans
+// ([earliest, latest] start date), so a source that is partial by tour (e.g. a
+// single-tour ingest) MUST pass `prune: false` — otherwise it would delete the
+// other tours' events inside that window. A single outlier date also widens the
+// window, so validate dates before promoting.
 export async function loadData(
   prisma: PrismaClient,
   data: LoadedData,
