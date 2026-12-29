@@ -8,7 +8,7 @@ export function ChangeBadge({ change }: { change: EventChange | null }) {
   const isNew = change.kind === "new";
   return (
     <span
-      title={`${change.note} — cutoff is a rougher estimate`}
+      title={`${change.note}. Cutoff is a rougher estimate`}
       className={`rounded px-2 py-0.5 text-xs ${
         isNew ? "bg-blue-100 text-blue-700" : "bg-amber-100 text-amber-700"
       }`}

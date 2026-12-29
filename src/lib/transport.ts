@@ -119,7 +119,7 @@ function describeAlternative(rec: ModeEstimate, alt: ModeEstimate): string {
       : dTime < 0
         ? `${formatTravelTime(-dTime)} faster`
         : `+${formatTravelTime(dTime)}`;
-  return `${formatTransportMode(alt.mode)} — ${costPart}, ${timePart}`;
+  return `${formatTransportMode(alt.mode)}: ${costPart}, ${timePart}`;
 }
 
 // Materiality thresholds for flagging a leg "contested".

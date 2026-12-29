@@ -257,7 +257,7 @@ export function validateLoadedData(
 export function formatValidationReport(report: ValidationReport): string {
   const { counts } = report;
   const head =
-    `${report.ok ? "PASS" : "FAIL"} — ${counts.categories} categories, ` +
+    `${report.ok ? "PASS" : "FAIL"}: ${counts.categories} categories, ` +
     `${counts.tournaments} tournaments, ${counts.rankings} rankings; ` +
     `${report.errors.length} error(s), ${report.warnings.length} warning(s)`;
   const lines = [

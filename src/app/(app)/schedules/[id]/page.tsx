@@ -56,17 +56,17 @@ function EventRow({
           </p>
           {e.qualiArrival && (
             <p className="mt-1 text-xs font-medium text-amber-700">
-              Qualifying from {formatDate(e.arrivalDate)} — arrive before main draw
+              Qualifying from {formatDate(e.arrivalDate)}. Arrive before main draw
             </p>
           )}
           {e.conflict && (
             <p className="mt-1 text-xs font-medium text-red-700">
-              Same-week conflict — not counted in totals
+              Same-week conflict; not counted in totals
             </p>
           )}
           {e.circuitMismatch && (
             <p className="mt-1 text-xs font-medium text-red-700">
-              Not in your circuit — this event shouldn&apos;t be here; remove it.
+              Not in your circuit. This event shouldn&apos;t be here; remove it.
             </p>
           )}
         </div>
@@ -94,18 +94,18 @@ function EventRow({
       <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
         <div>
           <div className="text-gray-500">Winner</div>
-          <div>{e.winnerPoints != null ? `${e.winnerPoints} pts` : "—"}</div>
+          <div>{e.winnerPoints != null ? `${e.winnerPoints} pts` : "N/A"}</div>
         </div>
         <div>
           <div className="text-gray-500">Prize (Winner)</div>
           <div>{formatMoney(e.winnerPrize, e.currency ?? undefined)}</div>
         </div>
         <div>
-          <div className="text-gray-500" title="Estimated — based on last year's field; no live entry lists yet">
+          <div className="text-gray-500" title="Estimated, based on last year's field; no live entry lists yet">
             Est. Cutoff
           </div>
           <div>
-            {e.cutoff.liveCutoff.rank != null ? `~#${e.cutoff.liveCutoff.rank}` : "—"}
+            {e.cutoff.liveCutoff.rank != null ? `~#${e.cutoff.liveCutoff.rank}` : "N/A"}
             {e.cutoff.liveCutoff.points != null ? ` · ${e.cutoff.liveCutoff.points} pts` : ""}
           </div>
         </div>
@@ -230,7 +230,7 @@ export default async function ScheduleDetailPage({
       {schedule.conflictCount > 0 && (
         <p className="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {schedule.conflictCount} event{schedule.conflictCount > 1 ? "s" : ""} overlap the same week
-          as another — a player can only play one at a time, so they&apos;re flagged below and
+          as another. A player can only play one at a time, so they&apos;re flagged below and
           excluded from the totals. Remove them to resolve.
         </p>
       )}
@@ -238,7 +238,7 @@ export default async function ScheduleDetailPage({
       {schedule.circuitMismatchCount > 0 && (
         <p className="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           {schedule.circuitMismatchCount} event{schedule.circuitMismatchCount > 1 ? "s" : ""} aren&apos;t
-          in your circuit (from before circuit scoping) — flagged below and excluded from the totals.
+          in your circuit (from before circuit scoping). They are flagged below and excluded from the totals.
           Remove them to clean up this schedule.
         </p>
       )}

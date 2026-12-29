@@ -72,12 +72,12 @@ export function normalizeRationales(raw: unknown, count: number): string[] {
   return out;
 }
 
-export const RATIONALE_SYSTEM_PROMPT = `You explain why a tennis schedule optimizer picked each event, for a player. You are given the optimizer's chosen events with their real numbers and the player's priorities. Write ONE short sentence per event saying why it fits, using ONLY the numbers provided. Never invent points, prize, ranks, or probabilities. Ground each "why" in the given expectedPoints / expectedPrize / reach and the player's priorities. Respond with a single JSON object: {"rationales": ["...", "..."]} with one string per event, in the same order as the input. Keep each under 25 words.`;
+export const RATIONALE_SYSTEM_PROMPT = `You explain why a tennis schedule optimizer picked each event, for a player. You are given the optimizer's chosen events with their real numbers and the player's priorities. Write ONE short sentence per event saying why it fits, using ONLY the numbers provided. Never invent points, prize, ranks, or probabilities. Ground each "why" in the given expectedPoints / expectedPrize / reach and the player's priorities. Respond with a single JSON object: {"rationales": ["...", "..."]} with one string per event, in the same order as the input. Keep each under 25 words. Do not use em dashes; use periods or semicolons.`;
 
 export function buildRationaleUserPrompt(picks: PickFact[], ctx: RationaleContext): string {
   const lines = picks.map(
     (p, i) =>
-      `${i + 1}. ${p.name} — ${p.city}, ${p.country}; ${p.surface.toLowerCase()}; ` +
+      `${i + 1}. ${p.name}, ${p.city}, ${p.country}; ${p.surface.toLowerCase()}; ` +
       `~${p.expectedPoints} expected pts; ~$${p.expectedPrize} expected prize; reachability: ${p.reach}`,
   );
   return [
