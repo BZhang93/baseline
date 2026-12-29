@@ -67,7 +67,7 @@ export default async function ComparePage({
           Select at least two events in Browse, then hit Compare.
         </p>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-lg border border-gray-200">
+        <div className="mt-4 overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-xs">
           <table className="min-w-full border-collapse text-sm">
             <thead>
               <tr>
@@ -97,7 +97,7 @@ export default async function ComparePage({
               <Row
                 label="Winner points"
                 events={events}
-                render={(e) => (e.winnerPoints != null ? `${e.winnerPoints} pts` : "—")}
+                render={(e) => (e.winnerPoints != null ? `${e.winnerPoints} pts` : "N/A")}
               />
               <Row
                 label="Winner prize"
@@ -107,7 +107,7 @@ export default async function ComparePage({
               <Row
                 label="Est. cutoff"
                 events={events}
-                render={(e) => (e.liveCutoff.rank != null ? `~#${e.liveCutoff.rank}` : "—")}
+                render={(e) => (e.liveCutoff.rank != null ? `~#${e.liveCutoff.rank}` : "N/A")}
               />
               <Row label="Your gap" events={events} render={(e) => <GapBadge gap={e.gap} />} />
               <Row
@@ -116,7 +116,7 @@ export default async function ComparePage({
                 render={(e) =>
                   e.travelFromHome
                     ? `${formatTravelTime(e.travelFromHome.minutes)} · ${formatMoney(e.travelFromHome.cost)}`
-                    : "—"
+                    : "N/A"
                 }
               />
             </tbody>

@@ -26,13 +26,13 @@ describe("distance conversions", () => {
 describe("formatMoney / formatTravelTime", () => {
   it("formats money and dashes on null", () => {
     expect(formatMoney(1500)).toBe("$1,500");
-    expect(formatMoney(null)).toBe("—");
+    expect(formatMoney(null)).toBe("N/A");
   });
 
   it("formats travel time and dashes on null/zero", () => {
     expect(formatTravelTime(150)).toBe("2h 30m");
     expect(formatTravelTime(120)).toBe("2h");
-    expect(formatTravelTime(null)).toBe("—");
-    expect(formatTravelTime(0)).toBe("—");
+    expect(formatTravelTime(null)).toBe("N/A");
+    expect(formatTravelTime(0)).toBe("N/A");
   });
 });

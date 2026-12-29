@@ -180,12 +180,14 @@ export function ProfileForm({
     startTransition(async () => {
       const message = await updateProfileAction(input);
       if (message) setError(message);
-      else if (onboarding) router.push("/browse");
+      else if (onboarding) router.push("/schedules/new");
       else setSaved(true);
     });
   }
 
-  const field = "rounded border border-gray-300 px-3 py-2 text-sm";
+  // Every control (input, select, radio row) shares one minimum height so rows align.
+  const field = "min-h-10 rounded border border-gray-300 px-3 py-2 text-sm";
+  const selectField = `${field} appearance-none bg-white bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2020%2020'%20fill='%234a5543'%3E%3Cpath%20d='M5%207.5l5%205%205-5z'/%3E%3C/svg%3E")] bg-[length:1.25rem] bg-[right_0.5rem_center] bg-no-repeat pr-9`;
   const label = "flex flex-col gap-1 text-sm";
   // Red border on a required field that's missing (! overrides the gray border).
   const reqField = (key: string) => (missing.has(key) ? `${field} !border-red-500` : field);
@@ -200,7 +202,9 @@ export function ProfileForm({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className={label}>
-          Name <span className="text-red-500">*</span>
+          <span>
+            Name <span className="text-red-500">*</span>
+          </span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -220,7 +224,9 @@ export function ProfileForm({
 
       <div className="grid grid-cols-2 gap-3">
         <label className={label}>
-          Ranking <span className="text-red-500">*</span>
+          <span>
+            Ranking <span className="text-red-500">*</span>
+          </span>
           <input
             type="number"
             min={1}
@@ -234,7 +240,7 @@ export function ProfileForm({
             Circuit <span className="text-red-500">*</span>
           </span>
           <div
-            className={`flex items-center gap-4 rounded border px-2 py-2 ${
+            className={`flex min-h-10 items-center gap-4 rounded border px-2 ${
               missing.has("circuit") ? "border-red-500" : "border-transparent"
             }`}
           >
@@ -352,7 +358,7 @@ export function ProfileForm({
           <select
             value={currency}
             onChange={(e) => setCurrency(e.target.value)}
-            className={field}
+            className={selectField}
           >
             {CURRENCIES.map((c) => (
               <option key={c} value={c}>
@@ -369,7 +375,7 @@ export function ProfileForm({
           <select
             value={unitSystem}
             onChange={(e) => changeUnit(e.target.value as UnitSystem)}
-            className={field}
+            className={selectField}
           >
             <option value={UnitSystem.METRIC}>Metric (km)</option>
             <option value={UnitSystem.IMPERIAL}>Imperial (mi)</option>

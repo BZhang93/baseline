@@ -21,7 +21,7 @@ function EventCard({
 }) {
   const dep = departureWindow(t.startDate, t.endDate, t.drawSize);
   return (
-    <li className={`rounded-lg border p-4 ${selected ? "border-black" : "border-gray-200"}`}>
+    <li className={`rounded-xl border bg-white p-4 shadow-xs ${selected ? "border-black" : "border-gray-200"}`}>
       <div className="flex items-start justify-between gap-3">
         <label className="flex cursor-pointer items-start gap-2">
           <input type="checkbox" checked={selected} onChange={onToggle} className="mt-1" />
@@ -60,18 +60,18 @@ function EventCard({
       <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
         <div>
           <div className="text-gray-500">Winner</div>
-          <div>{t.winnerPoints != null ? `${t.winnerPoints} pts` : "—"}</div>
+          <div>{t.winnerPoints != null ? `${t.winnerPoints} pts` : "N/A"}</div>
         </div>
         <div>
           <div className="text-gray-500">Prize (Winner)</div>
           <div>{formatMoney(t.winnerPrize, t.currency ?? undefined)}</div>
         </div>
         <div>
-          <div className="text-gray-500" title="Estimated — based on last year's field; no live entry lists yet">
+          <div className="text-gray-500" title="Estimated, based on last year's field; no live entry lists yet">
             Est. Cutoff
           </div>
           <div>
-            {t.liveCutoff.rank != null ? `~#${t.liveCutoff.rank}` : "—"}
+            {t.liveCutoff.rank != null ? `~#${t.liveCutoff.rank}` : "N/A"}
             {t.liveCutoff.points != null ? ` · ${t.liveCutoff.points} pts` : ""}
           </div>
         </div>

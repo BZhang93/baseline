@@ -23,7 +23,7 @@ export default async function NewSchedulePage({
     <div>
       <h1 className="text-2xl font-semibold">Create Schedule</h1>
       <p className="mt-1 text-sm text-gray-500">
-        Set your window and constraints, then let Baseline suggest a schedule —
+        Set your window and constraints, then let Baseline suggest a schedule,
         or add events yourself. Travel time and cost are estimated between events.
       </p>
       <div className="mt-6">
