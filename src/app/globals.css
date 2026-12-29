@@ -25,12 +25,12 @@
 /* Re-skin the existing Tailwind utilities instead of touching every component:
    the neutral gray scale becomes an olive-tinted scale, and `black` (used for
    primary buttons) becomes Deep Olive. Text steps (400/500/600) are chosen to
-   stay >= 4.5:1 on Soft Cream; 300 is Sage, used for input/card borders. */
+   stay >= 4.5:1 on Soft Cream; 300 is a darkened Sage, used for input, select and outlined-button borders. */
 @theme {
   --color-gray-50: #f8f6f2;
   --color-gray-100: #ecebe4;
   --color-gray-200: #dbded3;
-  --color-gray-300: #a8b5a2;
+  --color-gray-300: #8a9984; /* darkened sage: 3.0:1 on white (2.6:1 on cream) */
   --color-gray-400: #647157;
   --color-gray-500: #56624d;
   --color-gray-600: #4a5543;
