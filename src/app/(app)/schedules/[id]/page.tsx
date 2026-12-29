@@ -117,7 +117,7 @@ function EventRow({
           rel="noopener noreferrer"
           className={externalLink}
         >
-          Official site ↗
+          Official site ↗
         </a>
         <a
           href={lodgingSearchUrl(e.city, e.country, e.arrivalDate)}
@@ -125,7 +125,7 @@ function EventRow({
           rel="noopener noreferrer"
           className={externalLink}
         >
-          Lodging ↗
+          Lodging ↗
         </a>
       </div>
     </div>

@@ -796,7 +796,7 @@ export function CreateScheduleForm({
                       rel="noopener noreferrer"
                       className="text-xs text-gray-500 underline hover:text-gray-800"
                     >
-                      Lodging ↗
+                      Lodging ↗
                     </a>
                     <button
                       type="button"
@@ -847,7 +847,7 @@ export function CreateScheduleForm({
                         rel="noopener noreferrer"
                         className="underline hover:text-gray-900"
                       >
-                        Book ↗
+                        Book ↗
                       </a>
                     </div>
                     {leg.routing && leg.routing.alternatives.length > 0 && (

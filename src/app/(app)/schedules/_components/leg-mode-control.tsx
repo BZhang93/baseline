@@ -68,7 +68,7 @@ export function LegModeControl({
           rel="noopener noreferrer"
           className="ml-auto rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-600 hover:bg-white"
         >
-          Book {modeLabel.toLowerCase()} ↗
+          Book {modeLabel.toLowerCase()} ↗
         </a>
       </div>
 
