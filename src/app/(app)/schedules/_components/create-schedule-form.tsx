@@ -437,8 +437,9 @@ export function CreateScheduleForm({
   // silently steers Suggest, the net figure or the saved schedule.
   const constraintsSummary = [
     budgetCap !== "" && `budget $${budgetCap}`,
-    maxEvents !== "" && `max ${maxEvents} events`,
-    minRestDays !== "" && `${minRestDays} rest days`,
+    maxEvents !== "" && `max ${maxEvents} ${Number(maxEvents) === 1 ? "event" : "events"}`,
+    minRestDays !== "" &&
+      `min ${minRestDays} rest ${Number(minRestDays) === 1 ? "day" : "days"}`,
     tripCosts !== "" && `trip costs $${tripCosts}`,
   ]
     .filter(Boolean)
@@ -484,6 +485,7 @@ export function CreateScheduleForm({
                 disabled={aiPending}
                 onClick={() => {
                   setAiOpen(false);
+                  setAiError(null);
                   requestAnimationFrame(() => nameRef.current?.focus());
                 }}
                 className="text-sm text-gray-600 underline underline-offset-2 hover:text-gray-900 disabled:opacity-50"
@@ -513,7 +515,7 @@ export function CreateScheduleForm({
         )}
         {(aiPending || rationalePending) && (
           <p role="status" className="-mt-2 text-xs text-gray-500">
-            {aiPending ? "Planning…" : "Explaining picks…"}
+            {rationalePending ? "Explaining picks…" : "Planning…"}
           </p>
         )}
 
