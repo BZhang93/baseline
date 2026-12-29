@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import type { PickerCandidate } from "@/lib/schedules";
 import {
@@ -154,6 +154,8 @@ export function CreateScheduleForm({
   // Progressive disclosure (BRA-195): one entry path at a time, and the numeric
   // constraints stay collapsed until the user (or the AI) sets one. When editing
   // an existing schedule, start in the manual path with any saved values showing.
+  const aiRef = useRef<HTMLTextAreaElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [aiOpen, setAiOpen] = useState(!scheduleId);
   const [constraintsOpen, setConstraintsOpen] = useState(
     [initial?.budgetCap, initial?.maxEvents, initial?.minRestDays, initial?.tripCosts].some(
@@ -424,9 +426,23 @@ export function CreateScheduleForm({
       const message = scheduleId
         ? await updateScheduleAction(scheduleId, input)
         : await createScheduleAction(input);
-      if (message) setError(message);
+      if (message) {
+        setError(message);
+        setConstraintsOpen(true);
+      }
     });
   }
+
+  // What the collapsed Constraints toggle shows, so a hidden value never
+  // silently steers Suggest, the net figure or the saved schedule.
+  const constraintsSummary = [
+    budgetCap !== "" && `budget $${budgetCap}`,
+    maxEvents !== "" && `max ${maxEvents} events`,
+    minRestDays !== "" && `${minRestDays} rest days`,
+    tripCosts !== "" && `trip costs $${tripCosts}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   const field = "rounded border border-gray-300 px-3 py-2 text-sm";
   const label = "flex flex-col gap-1 text-sm";
@@ -446,6 +462,7 @@ export function CreateScheduleForm({
                 then drafts a feasible plan you can edit.
               </span>
               <textarea
+                ref={aiRef}
                 value={aiText}
                 onChange={(e) => setAiText(e.target.value)}
                 rows={2}
@@ -464,28 +481,46 @@ export function CreateScheduleForm({
               </button>
               <button
                 type="button"
-                onClick={() => setAiOpen(false)}
-                className="text-sm text-gray-600 underline underline-offset-2 hover:text-gray-900"
+                disabled={aiPending}
+                onClick={() => {
+                  setAiOpen(false);
+                  requestAnimationFrame(() => nameRef.current?.focus());
+                }}
+                className="text-sm text-gray-600 underline underline-offset-2 hover:text-gray-900 disabled:opacity-50"
               >
                 Or build it manually
               </button>
-              {aiError && <span className="text-xs text-red-600">{aiError}</span>}
-              {rationalePending && <span className="text-xs text-gray-400">explaining picks…</span>}
             </div>
           </div>
         ) : (
           <button
             type="button"
-            onClick={() => setAiOpen(true)}
+            onClick={() => {
+              setAiOpen(true);
+              requestAnimationFrame(() => aiRef.current?.focus());
+            }}
             className="self-start text-sm text-gray-600 underline underline-offset-2 hover:text-gray-900"
           >
             Plan with AI instead
           </button>
         )}
+        {/* Outside the toggle so a draft's progress and errors stay visible after
+            the AI box collapses. */}
+        {aiError && (
+          <p role="alert" className="-mt-2 text-xs text-red-600">
+            {aiError}
+          </p>
+        )}
+        {(aiPending || rationalePending) && (
+          <p role="status" className="-mt-2 text-xs text-gray-500">
+            {aiPending ? "Planning…" : "Explaining picks…"}
+          </p>
+        )}
 
         <label className={label}>
           Schedule Name
           <input
+            ref={nameRef}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. European clay swing"
@@ -517,10 +552,14 @@ export function CreateScheduleForm({
             <span aria-hidden className={`inline-block transition-transform ${constraintsOpen ? "rotate-90" : ""}`}>
               ▸
             </span>
-            Constraints (budget, max events, rest, trip costs)
+            Constraints
+            <span className="font-normal text-gray-500">
+              {constraintsSummary ? `(${constraintsSummary})` : "(budget, max events, rest, trip costs)"}
+            </span>
           </button>
-          {constraintsOpen && (
-            <div id="schedule-constraints" className="mt-3 flex flex-col gap-4">
+          {/* Always rendered (hidden when collapsed) so aria-controls resolves and
+              hidden values still submit. */}
+          <div id="schedule-constraints" hidden={!constraintsOpen} className="mt-3 flex flex-col gap-4">
               <div className="grid grid-cols-3 gap-3">
                 <label className={label}>
                   Budget Cap
@@ -575,8 +614,7 @@ export function CreateScheduleForm({
                   expected prize for net earnings.
                 </span>
               </label>
-            </div>
-          )}
+          </div>
         </div>
 
         {/* Live score summary for the current selection. */}
@@ -650,6 +688,7 @@ export function CreateScheduleForm({
             {suggesting ? "Suggesting…" : "Suggest schedule"}
           </button>
         </div>
+        {suggestion && <p className="mt-1 text-xs text-gray-500">{suggestion}</p>}
         <div className="mt-3 flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-xs">
           <span className="text-sm font-medium">Tune the draft</span>
           <div className={label}>
@@ -659,6 +698,7 @@ export function CreateScheduleForm({
             </div>
             <input
               type="range"
+              aria-label="Protect body (rest / less travel)"
               min={0}
               max={100}
               value={restPriority}
@@ -672,6 +712,7 @@ export function CreateScheduleForm({
             </div>
             <input
               type="range"
+              aria-label="Save on cost (cheaper travel)"
               min={0}
               max={100}
               value={costPriority}
@@ -687,6 +728,7 @@ export function CreateScheduleForm({
             </div>
             <input
               type="range"
+              aria-label="Prize money to ranking points"
               min={0}
               max={100}
               value={goalPriority}
@@ -695,10 +737,9 @@ export function CreateScheduleForm({
           </div>
           <span className="text-xs text-gray-400">
             Rest / cost: higher trades value to cut travel time / cost. Points vs money: slide toward
-            what you&apos;re chasing this swing.
+            what you&apos;re chasing this swing. Press Suggest schedule again to apply changes.
           </span>
         </div>
-        {suggestion && <p className="mt-1 text-xs text-gray-500">{suggestion}</p>}
         {selected.length === 0 ? (
           <p className="mt-1 text-sm text-gray-500">
             Add events below, or hit <span className="font-medium">Suggest schedule</span>.
