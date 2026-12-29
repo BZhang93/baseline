@@ -84,7 +84,7 @@ function normalize(value: number, all: number[]): number {
 }
 
 export interface LegAlternative extends ModeEstimate {
-  // One-line trade-off vs. the recommended mode, e.g. "Train — $40 cheaper, +6h".
+  // One-line trade-off vs. the recommended mode, e.g. "Train: $40 cheaper, +6h".
   rationale: string;
 }
 

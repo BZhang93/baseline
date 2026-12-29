@@ -67,7 +67,8 @@ export function normalizeRationales(raw: unknown, count: number): string[] {
   const out: string[] = [];
   for (let i = 0; i < count; i++) {
     const v = arr[i];
-    out.push(typeof v === "string" ? v.trim().slice(0, 240) : "");
+    // Guarantee no em dashes in model text shown to players (prompt only asks).
+    out.push(typeof v === "string" ? v.replace(/\s*\u2014\s*/g, "; ").trim().slice(0, 240) : "");
   }
   return out;
 }

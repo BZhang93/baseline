@@ -91,7 +91,7 @@ export function normalizePlanIntent(raw: Record<string, unknown> | null | undefi
   const minRestDays = toInt(raw.minRestDays, 0, 60);
   if (minRestDays !== undefined) intent.minRestDays = minRestDays;
 
-  if (typeof raw.note === "string" && raw.note.trim()) intent.note = raw.note.trim().slice(0, 400);
+  if (typeof raw.note === "string" && raw.note.trim()) intent.note = raw.note.replace(/\s*\u2014\s*/g, "; ").trim().slice(0, 400);
 
   return intent;
 }
