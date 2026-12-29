@@ -11,7 +11,7 @@
   --olive: #5e6b55;
   --cream: #f2efea;
   --background: #ffffff; /* card / surface */
-  --app-bg: var(--cream); /* page ground, so white cards read as surfaces */
+  --app-bg: var(--cream); /* page ground; cards and fields must set bg-white to stand out */
   --foreground: #1f261c; /* olive-tinted near-black body text */
 }
 
@@ -38,6 +38,17 @@
   --color-gray-800: #2e3629;
   --color-gray-900: #1f261c;
   --color-black: #5e6b55;
+}
+
+/* Form controls sit on white so they read as fields on the cream ground and keep
+   text contrast. Utilities (e.g. the disabled Email field's bg-gray-50) still
+   win over this base rule. */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    background-color: var(--background);
+  }
 }
 
 html,
