@@ -692,15 +692,15 @@ export function CreateScheduleForm({
         </div>
         {suggestion && <p className="mt-1 text-xs text-gray-500">{suggestion}</p>}
         <div className="mt-3 flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-xs">
-          <span className="text-sm font-medium">Tune the draft</span>
+          <span className="text-sm font-medium">Schedule Preferences</span>
           <div className={label}>
             <div className="flex justify-between text-xs">
-              <span>Protect body (rest / less travel)</span>
+              <span>Protect Body (Rest / Less Travel)</span>
               <span className="text-gray-500">{restPriority}</span>
             </div>
             <input
               type="range"
-              aria-label="Protect body (rest / less travel)"
+              aria-label="Protect Body (Rest / Less Travel)"
               min={0}
               max={100}
               value={restPriority}
@@ -709,12 +709,12 @@ export function CreateScheduleForm({
           </div>
           <div className={label}>
             <div className="flex justify-between text-xs">
-              <span>Save on cost (cheaper travel)</span>
+              <span>Save on Cost (Cheaper Travel)</span>
               <span className="text-gray-500">{costPriority}</span>
             </div>
             <input
               type="range"
-              aria-label="Save on cost (cheaper travel)"
+              aria-label="Save on Cost (Cheaper Travel)"
               min={0}
               max={100}
               value={costPriority}
@@ -723,14 +723,14 @@ export function CreateScheduleForm({
           </div>
           <div className={label}>
             <div className="flex justify-between text-xs">
-              <span>Prize money ↔ Ranking points</span>
+              <span>Prize Money ↔ Ranking Points</span>
               <span className="text-gray-500">
-                {goalPriority < 40 ? "money" : goalPriority > 60 ? "points" : "balanced"}
+                {goalPriority < 40 ? "Money" : goalPriority > 60 ? "Points" : "Balanced"}
               </span>
             </div>
             <input
               type="range"
-              aria-label="Prize money to ranking points"
+              aria-label="Prize Money to Ranking Points"
               min={0}
               max={100}
               value={goalPriority}
