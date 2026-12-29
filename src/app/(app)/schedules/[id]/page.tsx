@@ -125,7 +125,7 @@ function EventRow({
           rel="noopener noreferrer"
           className={externalLink}
         >
-          Find stays ↗
+          Lodging ↗
         </a>
       </div>
     </div>

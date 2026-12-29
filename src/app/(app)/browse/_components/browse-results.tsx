@@ -92,7 +92,7 @@ function EventCard({
           rel="noopener noreferrer"
           className="rounded border border-gray-300 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50"
         >
-          Find stays ↗
+          Lodging ↗
         </a>
       </div>
     </li>

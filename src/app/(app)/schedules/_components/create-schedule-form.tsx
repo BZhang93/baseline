@@ -796,7 +796,7 @@ export function CreateScheduleForm({
                       rel="noopener noreferrer"
                       className="text-xs text-gray-500 underline hover:text-gray-800"
                     >
-                      Find stays ↗
+                      Lodging ↗
                     </a>
                     <button
                       type="button"
