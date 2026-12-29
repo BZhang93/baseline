@@ -151,6 +151,15 @@ export function CreateScheduleForm({
   const [rationalePending, startRationaleTransition] = useTransition();
   const [suggesting, setSuggesting] = useState(false);
   const [isPending, startTransition] = useTransition();
+  // Progressive disclosure (BRA-195): one entry path at a time, and the numeric
+  // constraints stay collapsed until the user (or the AI) sets one. When editing
+  // an existing schedule, start in the manual path with any saved values showing.
+  const [aiOpen, setAiOpen] = useState(!scheduleId);
+  const [constraintsOpen, setConstraintsOpen] = useState(
+    [initial?.budgetCap, initial?.maxEvents, initial?.minRestDays, initial?.tripCosts].some(
+      (v) => v != null && v !== "",
+    ),
+  );
 
   const byId = useMemo(() => new Map(candidates.map((t) => [t.id, t])), [candidates]);
   const selected = useMemo(
@@ -390,7 +399,11 @@ export function CreateScheduleForm({
     startAiTransition(async () => {
       const res = await planFromTextAction(text);
       if (res.error) setAiError(res.error);
-      else if (res.intent) applyIntent(res.intent);
+      else if (res.intent) {
+        applyIntent(res.intent);
+        setAiOpen(false);
+        setConstraintsOpen(true);
+      }
     });
   }
 
@@ -424,34 +437,51 @@ export function CreateScheduleForm({
       <div className="flex flex-col gap-4">
         {/* AI natural-language front door (BRA-47): fills the optimizer knobs,
             then the deterministic optimizer drafts a feasible plan. */}
-        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium">Plan with AI</span>
-            <span className="text-xs text-gray-500">
-              Describe your ideal swing in plain words. It sets your window, priorities, and budget,
-              then drafts a feasible plan you can edit.
-            </span>
-            <textarea
-              value={aiText}
-              onChange={(e) => setAiText(e.target.value)}
-              rows={2}
-              placeholder="e.g. European clay in Aug–Sep, protect my body, travel under €6k, max 4 events"
-              className={`${field} resize-none`}
-            />
-          </label>
-          <div className="mt-2 flex items-center gap-3">
-            <button
-              type="button"
-              onClick={planWithAi}
-              disabled={aiPending || !aiText.trim()}
-              className="rounded bg-black px-3 py-1.5 text-sm text-white disabled:opacity-50"
-            >
-              {aiPending ? "Planning…" : "Plan with AI"}
-            </button>
-            {aiError && <span className="text-xs text-red-600">{aiError}</span>}
-            {rationalePending && <span className="text-xs text-gray-400">explaining picks…</span>}
+        {aiOpen ? (
+          <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="font-medium">Plan with AI</span>
+              <span className="text-xs text-gray-500">
+                Describe your ideal swing in plain words. It sets your window, priorities, and budget,
+                then drafts a feasible plan you can edit.
+              </span>
+              <textarea
+                value={aiText}
+                onChange={(e) => setAiText(e.target.value)}
+                rows={2}
+                placeholder="e.g. European clay in Aug–Sep, protect my body, travel under €6k, max 4 events"
+                className={`${field} resize-none`}
+              />
+            </label>
+            <div className="mt-2 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={planWithAi}
+                disabled={aiPending || !aiText.trim()}
+                className="rounded bg-black px-3 py-1.5 text-sm text-white disabled:opacity-50"
+              >
+                {aiPending ? "Planning…" : "Plan with AI"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setAiOpen(false)}
+                className="text-sm text-gray-600 underline underline-offset-2 hover:text-gray-900"
+              >
+                Or build it manually
+              </button>
+              {aiError && <span className="text-xs text-red-600">{aiError}</span>}
+              {rationalePending && <span className="text-xs text-gray-400">explaining picks…</span>}
+            </div>
           </div>
-        </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAiOpen(true)}
+            className="self-start text-sm text-gray-600 underline underline-offset-2 hover:text-gray-900"
+          >
+            Plan with AI instead
+          </button>
+        )}
 
         <label className={label}>
           Schedule Name
@@ -474,108 +504,79 @@ export function CreateScheduleForm({
           </label>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <label className={label}>
-            Budget Cap
-            <input
-              type="number"
-              min={0}
-              value={budgetCap}
-              onChange={(e) => setBudgetCap(e.target.value)}
-              placeholder="$"
-              className={field}
-            />
-          </label>
-          <label className={label}>
-            Max Events
-            <input
-              type="number"
-              min={0}
-              value={maxEvents}
-              onChange={(e) => setMaxEvents(e.target.value)}
-              className={field}
-            />
-          </label>
-          <label className={label}>
-            Min Rest Days
-            <input
-              type="number"
-              min={0}
-              value={minRestDays}
-              onChange={(e) => setMinRestDays(e.target.value)}
-              className={field}
-            />
-          </label>
-        </div>
+        {/* Constraints stay collapsed by default so the first screen is just
+            name + dates; they matter once there is a draft to compare against. */}
+        <div>
+          <button
+            type="button"
+            onClick={() => setConstraintsOpen((o) => !o)}
+            aria-expanded={constraintsOpen}
+            aria-controls="schedule-constraints"
+            className="flex items-center gap-1.5 text-sm font-medium text-gray-700 hover:text-gray-900"
+          >
+            <span aria-hidden className={`inline-block transition-transform ${constraintsOpen ? "rotate-90" : ""}`}>
+              ▸
+            </span>
+            Constraints (budget, max events, rest, trip costs)
+          </button>
+          {constraintsOpen && (
+            <div id="schedule-constraints" className="mt-3 flex flex-col gap-4">
+              <div className="grid grid-cols-3 gap-3">
+                <label className={label}>
+                  Budget Cap
+                  <input
+                    type="number"
+                    min={0}
+                    value={budgetCap}
+                    onChange={(e) => setBudgetCap(e.target.value)}
+                    placeholder="$"
+                    className={field}
+                  />
+                </label>
+                <label className={label}>
+                  Max Events
+                  <input
+                    type="number"
+                    min={0}
+                    value={maxEvents}
+                    onChange={(e) => setMaxEvents(e.target.value)}
+                    className={field}
+                  />
+                </label>
+                <label className={label}>
+                  Min Rest Days
+                  <input
+                    type="number"
+                    min={0}
+                    value={minRestDays}
+                    onChange={(e) => setMinRestDays(e.target.value)}
+                    className={field}
+                  />
+                </label>
+              </div>
 
-        <p className="-mt-2 text-xs text-gray-400">
-          <span className="font-medium text-gray-500">Budget Cap</span>{" "}
-          is a ceiling; &ldquo;Suggest&rdquo; won&apos;t propose a swing whose estimated travel cost exceeds it.
-        </p>
+              <p className="-mt-2 text-xs text-gray-400">
+                <span className="font-medium text-gray-500">Budget Cap</span>{" "}
+                is a ceiling; &ldquo;Suggest&rdquo; won&apos;t propose a swing whose estimated travel cost exceeds it.
+              </p>
 
-        <label className={label}>
-          Trip Costs (lodging, food, etc.)
-          <input
-            type="number"
-            min={0}
-            value={tripCosts}
-            onChange={(e) => setTripCosts(e.target.value)}
-            placeholder="$ out-of-pocket for the swing"
-            className={field}
-          />
-          <span className="text-xs text-gray-400">
-            Your actual out-of-pocket (not a limit). It is subtracted with estimated travel from
-            expected prize for net earnings.
-          </span>
-        </label>
-
-        <div className="flex flex-col gap-3">
-          <span className="text-sm">Priorities</span>
-          <div className={label}>
-            <div className="flex justify-between text-xs">
-              <span>Protect body (rest / less travel)</span>
-              <span className="text-gray-500">{restPriority}</span>
+              <label className={label}>
+                Trip Costs (lodging, food, etc.)
+                <input
+                  type="number"
+                  min={0}
+                  value={tripCosts}
+                  onChange={(e) => setTripCosts(e.target.value)}
+                  placeholder="$ out-of-pocket for the swing"
+                  className={field}
+                />
+                <span className="text-xs text-gray-400">
+                  Your actual out-of-pocket (not a limit). It is subtracted with estimated travel from
+                  expected prize for net earnings.
+                </span>
+              </label>
             </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={restPriority}
-              onChange={(e) => setRestPriority(Number(e.target.value))}
-            />
-          </div>
-          <div className={label}>
-            <div className="flex justify-between text-xs">
-              <span>Save on cost (cheaper travel)</span>
-              <span className="text-gray-500">{costPriority}</span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={costPriority}
-              onChange={(e) => setCostPriority(Number(e.target.value))}
-            />
-          </div>
-          <div className={label}>
-            <div className="flex justify-between text-xs">
-              <span>Prize money ↔ Ranking points</span>
-              <span className="text-gray-500">
-                {goalPriority < 40 ? "money" : goalPriority > 60 ? "points" : "balanced"}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={goalPriority}
-              onChange={(e) => setGoalPriority(Number(e.target.value))}
-            />
-          </div>
-          <span className="text-xs text-gray-400">
-            Rest / cost: higher trades value to cut travel time / cost. Points vs money: slide toward
-            what you&apos;re chasing this swing.
-          </span>
+          )}
         </div>
 
         {/* Live score summary for the current selection. */}
@@ -648,6 +649,54 @@ export function CreateScheduleForm({
           >
             {suggesting ? "Suggesting…" : "Suggest schedule"}
           </button>
+        </div>
+        <div className="mt-3 flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-xs">
+          <span className="text-sm font-medium">Tune the draft</span>
+          <div className={label}>
+            <div className="flex justify-between text-xs">
+              <span>Protect body (rest / less travel)</span>
+              <span className="text-gray-500">{restPriority}</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={restPriority}
+              onChange={(e) => setRestPriority(Number(e.target.value))}
+            />
+          </div>
+          <div className={label}>
+            <div className="flex justify-between text-xs">
+              <span>Save on cost (cheaper travel)</span>
+              <span className="text-gray-500">{costPriority}</span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={costPriority}
+              onChange={(e) => setCostPriority(Number(e.target.value))}
+            />
+          </div>
+          <div className={label}>
+            <div className="flex justify-between text-xs">
+              <span>Prize money ↔ Ranking points</span>
+              <span className="text-gray-500">
+                {goalPriority < 40 ? "money" : goalPriority > 60 ? "points" : "balanced"}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={goalPriority}
+              onChange={(e) => setGoalPriority(Number(e.target.value))}
+            />
+          </div>
+          <span className="text-xs text-gray-400">
+            Rest / cost: higher trades value to cut travel time / cost. Points vs money: slide toward
+            what you&apos;re chasing this swing.
+          </span>
         </div>
         {suggestion && <p className="mt-1 text-xs text-gray-500">{suggestion}</p>}
         {selected.length === 0 ? (
