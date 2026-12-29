@@ -6,7 +6,7 @@ export default function Home() {
       <div>
         <h1 className="text-3xl font-semibold">Baseline</h1>
         <p className="mt-2 text-gray-500">
-          Tour logistics for professional tennis players — minimize travel time
+          Tour logistics for professional tennis players. Minimize travel time
           and cost, maximize points and prize money.
         </p>
       </div>

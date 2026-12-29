@@ -22,7 +22,7 @@ export function formatDate(d: Date): string {
 }
 
 export function formatMoney(amount: number | null, currency = "USD"): string {
-  if (amount == null) return "—";
+  if (amount == null) return "N/A";
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency,
@@ -31,7 +31,7 @@ export function formatMoney(amount: number | null, currency = "USD"): string {
 }
 
 export function formatTravelTime(minutes: number | null): string {
-  if (minutes == null || minutes === 0) return "—";
+  if (minutes == null || minutes === 0) return "N/A";
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return m ? `${h}h ${m}m` : `${h}h`;

@@ -81,3 +81,9 @@ describe("normalizeRationales", () => {
     expect(normalizeRationales({ nope: 1 }, 1)).toEqual([""]);
   });
 });
+
+describe("normalizeRationales em dashes", () => {
+  it("strips em dashes from model output", () => {
+    expect(normalizeRationales(["Strong fit — high points"], 1)).toEqual(["Strong fit; high points"]);
+  });
+});

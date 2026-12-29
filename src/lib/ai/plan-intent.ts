@@ -91,14 +91,14 @@ export function normalizePlanIntent(raw: Record<string, unknown> | null | undefi
   const minRestDays = toInt(raw.minRestDays, 0, 60);
   if (minRestDays !== undefined) intent.minRestDays = minRestDays;
 
-  if (typeof raw.note === "string" && raw.note.trim()) intent.note = raw.note.trim().slice(0, 400);
+  if (typeof raw.note === "string" && raw.note.trim()) intent.note = raw.note.replace(/\s*\u2014\s*/g, "; ").trim().slice(0, 400);
 
   return intent;
 }
 
-export const PLAN_SYSTEM_PROMPT = `You translate a tennis player's plain-language planning request into structured INPUTS for a deterministic schedule optimizer. You do NOT pick tournaments or build the schedule — you only extract preferences and constraints. Respond with a single JSON object and nothing else.
+export const PLAN_SYSTEM_PROMPT = `You translate a tennis player's plain-language planning request into structured INPUTS for a deterministic schedule optimizer. You do NOT pick tournaments or build the schedule; you only extract preferences and constraints. Respond with a single JSON object and nothing else.
 
-Fields (all optional — OMIT any the player did not imply; never guess):
+Fields (all optional; OMIT any the player did not imply; never guess):
 - restPriority: integer 0-100. Protecting the body / minimizing travel time and back-to-backs. Higher = more rest-focused.
 - costPriority: integer 0-100. Minimizing travel cost. Higher = more cost-sensitive.
 - goalPriority: integer 0-100. Prize money (0) to ranking points (100); 50 = balanced. Higher when chasing ranking, lower when chasing prize money.

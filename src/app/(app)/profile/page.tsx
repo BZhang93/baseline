@@ -16,7 +16,7 @@ export default async function ProfilePage() {
       </h1>
       <p className="mt-1 text-sm text-gray-500">
         {onboarding
-          ? "Set up your profile to get started. Name, circuit, and ranking are required — the rest personalizes your Browse and schedules."
+          ? "Set up your profile to get started. Name, circuit, and ranking are required. The rest personalizes your Browse and schedules."
           : "Your ranking and preferences personalize Browse and your schedules."}
       </p>
 

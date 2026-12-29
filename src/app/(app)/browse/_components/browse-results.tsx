@@ -60,18 +60,18 @@ function EventCard({
       <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
         <div>
           <div className="text-gray-500">Winner</div>
-          <div>{t.winnerPoints != null ? `${t.winnerPoints} pts` : "—"}</div>
+          <div>{t.winnerPoints != null ? `${t.winnerPoints} pts` : "N/A"}</div>
         </div>
         <div>
           <div className="text-gray-500">Prize (Winner)</div>
           <div>{formatMoney(t.winnerPrize, t.currency ?? undefined)}</div>
         </div>
         <div>
-          <div className="text-gray-500" title="Estimated — based on last year's field; no live entry lists yet">
+          <div className="text-gray-500" title="Estimated, based on last year's field; no live entry lists yet">
             Est. Cutoff
           </div>
           <div>
-            {t.liveCutoff.rank != null ? `~#${t.liveCutoff.rank}` : "—"}
+            {t.liveCutoff.rank != null ? `~#${t.liveCutoff.rank}` : "N/A"}
             {t.liveCutoff.points != null ? ` · ${t.liveCutoff.points} pts` : ""}
           </div>
         </div>

@@ -90,7 +90,7 @@ export function LegModeControl({
               <span className="text-gray-600">
                 {formatTravelTime(alt.durationMinutes)} · {formatMoney(alt.costEstimate)}
               </span>
-              <span className="text-gray-400">— {alt.rationale}</span>
+              <span className="text-gray-400">{alt.rationale}</span>
               <button
                 type="button"
                 disabled={isPending}

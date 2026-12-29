@@ -84,7 +84,7 @@ function normalize(value: number, all: number[]): number {
 }
 
 export interface LegAlternative extends ModeEstimate {
-  // One-line trade-off vs. the recommended mode, e.g. "Train — $40 cheaper, +6h".
+  // One-line trade-off vs. the recommended mode, e.g. "Train: $40 cheaper, +6h".
   rationale: string;
 }
 
@@ -119,7 +119,7 @@ function describeAlternative(rec: ModeEstimate, alt: ModeEstimate): string {
       : dTime < 0
         ? `${formatTravelTime(-dTime)} faster`
         : `+${formatTravelTime(dTime)}`;
-  return `${formatTransportMode(alt.mode)} — ${costPart}, ${timePart}`;
+  return `${formatTransportMode(alt.mode)}: ${costPart}, ${timePart}`;
 }
 
 // Materiality thresholds for flagging a leg "contested".
