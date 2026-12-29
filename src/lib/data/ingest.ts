@@ -24,6 +24,8 @@ export async function promoteIfValid(
   prisma: PrismaClient,
   source: DataSource,
   opts: ValidateOptions = {},
+  // Pass { prune: false } for a source that is partial by tour (see loadData).
+  loadOpts: { prune?: boolean } = {},
 ): Promise<IngestResult> {
   const data = await fetchDataSource(source);
   const report = validateLoadedData(data, opts);
@@ -32,7 +34,7 @@ export async function promoteIfValid(
     return { promoted: false, report };
   }
 
-  const result = await loadData(prisma, data, source.name);
+  const result = await loadData(prisma, data, source.name, loadOpts);
   return { promoted: true, report, result };
 }
 

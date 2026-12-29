@@ -40,9 +40,11 @@ export async function loadIntoDatabase(
 // validate→promote gate can check the data first without fetching twice.
 //
 // `prune` (default true) deletes events removed from the source (BRA-113). It
-// assumes `data` is the COMPLETE set for the editions it covers, so a partial
-// load (e.g. a single-tour ingest) MUST pass `prune: false` — otherwise it would
-// delete the editions' other events that just aren't in this partial source.
+// assumes `data` is the COMPLETE set (all tours) for the date window it spans
+// ([earliest, latest] start date), so a source that is partial by tour (e.g. a
+// single-tour ingest) MUST pass `prune: false` — otherwise it would delete the
+// other tours' events inside that window. A single outlier date also widens the
+// window, so validate dates before promoting.
 export async function loadData(
   prisma: PrismaClient,
   data: LoadedData,
@@ -135,16 +137,31 @@ export async function loadData(
     );
   }
 
-  // 2b. Prune tournaments removed from the source (BRA-113). For each edition the
-  // source covers, delete DB events of that edition no longer in the source — but
-  // only if no user schedule references them (ScheduleItem has no cascade, and we
-  // never want to silently drop an event out of someone's saved plan). Cutoff /
-  // accommodation / dining rows cascade with the tournament.
+  // 2b. Prune tournaments removed from the source (BRA-113). A source is complete
+  // only for the DATE WINDOW it actually covers, so pruning is scoped to that
+  // window: delete DB events whose start date falls within [earliest, latest]
+  // source start date and that are no longer in the source. Without this scoping a
+  // partial load — e.g. the July-only seed, whose events all carry edition 2026 —
+  // would prune by year and silently delete the rest of the season's calendar
+  // (Aug–Nov), which shares the same edition. We still never drop an event a saved
+  // schedule references (ScheduleItem has no cascade). Deliberate tradeoff: the
+  // window comes from the events still in the source, so an event dropped from
+  // the very start/end of the range falls outside it and is NOT pruned — we err
+  // toward keeping data over risking another over-delete. Remove such stragglers
+  // by hand, or add declared coverage to the source if this becomes common. Cutoff / accommodation /
+  // dining rows cascade with the tournament.
   const editions = [...new Set(tournaments.map((t) => t.edition))];
-  if (prune && editions.length > 0) {
+  // Unparseable dates are ignored so one bad row can't turn the window into NaN.
+  const startMs = tournaments.map((t) => t.startDate.getTime()).filter(Number.isFinite);
+  if (prune && startMs.length > 0) {
+    const windowStart = new Date(Math.min(...startMs));
+    const windowEnd = new Date(Math.max(...startMs));
     const sourceKeys = new Set(tournaments.map((t) => `${t.name}::${t.edition}`));
     const existing = await prisma.tournament.findMany({
-      where: { edition: { in: editions } },
+      where: {
+        edition: { in: editions },
+        startDate: { gte: windowStart, lte: windowEnd },
+      },
       select: { id: true, name: true, edition: true, _count: { select: { scheduleItems: true } } },
     });
     const stale = existing.filter(
