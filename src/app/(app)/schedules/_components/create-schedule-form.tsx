@@ -402,8 +402,8 @@ export function CreateScheduleForm({
       const res = await planFromTextAction(text);
       if (res.error) setAiError(res.error);
       else if (res.intent) {
+        // Keep the prompt on screen so the user can see and refine what they asked.
         applyIntent(res.intent);
-        setAiOpen(false);
         setConstraintsOpen(true);
       }
     });
@@ -561,7 +561,12 @@ export function CreateScheduleForm({
           </button>
           {/* Always rendered (hidden when collapsed) so aria-controls resolves and
               hidden values still submit. */}
-          <div id="schedule-constraints" hidden={!constraintsOpen} className="mt-3 flex flex-col gap-4">
+          {/* Toggle display via class: a `flex` utility beats the [hidden] attribute. */}
+          <div
+            id="schedule-constraints"
+            hidden={!constraintsOpen}
+            className={constraintsOpen ? "mt-3 flex flex-col gap-4" : "hidden"}
+          >
               <div className="grid grid-cols-3 gap-3">
                 <label className={label}>
                   Budget Cap
