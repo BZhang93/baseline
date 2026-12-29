@@ -6,11 +6,13 @@
    clash with the light UI. */
 :root {
   color-scheme: light;
-  --background: #ffffff; /* card / surface white */
-  --foreground: #171717;
-  /* Readability polish: a cool ground so white cards read as distinct surfaces
-     instead of white-on-white. */
-  --app-bg: #eef0f4;
+  /* Brand palette: Sage Green / Deep Olive / Soft Cream. */
+  --sage: #a8b5a2;
+  --olive: #5e6b55;
+  --cream: #f2efea;
+  --background: #ffffff; /* card / surface */
+  --app-bg: var(--cream); /* page ground; cards and fields must set bg-white to stand out */
+  --foreground: #1f261c; /* olive-tinted near-black body text */
 }
 
 @theme inline {
@@ -20,12 +22,39 @@
   --font-mono: var(--font-geist-mono);
 }
 
-/* Readability polish: darken secondary text one step. The old gray-500 faded
-   out against white; gray-500 is used only for text in this app, so shifting it
-   to the gray-600 value is a safe global change. gray-400 (fainter captions)
-   and gray-600 stay as they are, preserving the hierarchy. */
+/* Re-skin the existing Tailwind utilities instead of touching every component:
+   the neutral gray scale becomes an olive-tinted scale, and `black` (used for
+   primary buttons) becomes Deep Olive. Text steps (400/500/600) are chosen to
+   stay >= 4.5:1 on Soft Cream; 300 is Sage, used for input/card borders. */
 @theme {
-  --color-gray-500: #4b5563;
+  --color-gray-50: #f8f6f2;
+  --color-gray-100: #ecebe4;
+  --color-gray-200: #dbded3;
+  --color-gray-300: #a8b5a2;
+  --color-gray-400: #647157;
+  --color-gray-500: #56624d;
+  --color-gray-600: #4a5543;
+  --color-gray-700: #3c4636;
+  --color-gray-800: #2e3629;
+  --color-gray-900: #1f261c;
+  --color-black: #5e6b55;
+
+  /* Status colors: the default red-500/600 and green-700 fall below 4.5:1 on
+     cream, so shift each one step darker (red-700, green-800). */
+  --color-red-500: #b91c1c;
+  --color-red-600: #b91c1c;
+  --color-green-700: #166534;
+}
+
+/* Form controls sit on white so they read as fields on the cream ground and keep
+   text contrast. Utilities (e.g. the disabled Email field's bg-gray-50) still
+   win over this base rule. */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    background-color: var(--background);
+  }
 }
 
 html,
