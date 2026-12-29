@@ -185,8 +185,8 @@ export function ProfileForm({
     });
   }
 
-  // Every control (input, select, radio row) shares one fixed height so rows align.
-  const field = "h-10 rounded border border-gray-300 px-3 text-sm";
+  // Every control (input, select, radio row) shares one minimum height so rows align.
+  const field = "min-h-10 rounded border border-gray-300 px-3 py-2 text-sm";
   const selectField = `${field} appearance-none bg-white bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2020%2020'%20fill='%234a5543'%3E%3Cpath%20d='M5%207.5l5%205%205-5z'/%3E%3C/svg%3E")] bg-[length:1.25rem] bg-[right_0.5rem_center] bg-no-repeat pr-9`;
   const label = "flex flex-col gap-1 text-sm";
   // Red border on a required field that's missing (! overrides the gray border).
@@ -240,7 +240,7 @@ export function ProfileForm({
             Circuit <span className="text-red-500">*</span>
           </span>
           <div
-            className={`flex h-10 items-center gap-4 rounded border px-2 ${
+            className={`flex min-h-10 items-center gap-4 rounded border px-2 ${
               missing.has("circuit") ? "border-red-500" : "border-transparent"
             }`}
           >
