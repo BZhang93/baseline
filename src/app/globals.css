@@ -38,6 +38,12 @@
   --color-gray-800: #2e3629;
   --color-gray-900: #1f261c;
   --color-black: #5e6b55;
+
+  /* Status colors: the default red-500/600 and green-700 fall below 4.5:1 on
+     cream, so shift each one step darker (red-700, green-800). */
+  --color-red-500: #b91c1c;
+  --color-red-600: #b91c1c;
+  --color-green-700: #166534;
 }
 
 /* Form controls sit on white so they read as fields on the cream ground and keep
