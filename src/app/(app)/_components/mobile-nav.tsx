@@ -26,7 +26,7 @@ export function MobileNav() {
             href={t.href}
             aria-current={active ? "page" : undefined}
             className={`flex-1 py-2.5 text-center text-xs ${
-              active ? "font-semibold text-black" : "text-gray-500"
+              active ? "font-semibold text-gray-900" : "text-gray-500"
             }`}
           >
             {t.label}
