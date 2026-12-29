@@ -513,7 +513,7 @@ export function CreateScheduleForm({
             {aiError}
           </p>
         )}
-        {(aiPending || rationalePending) && (
+        {(rationalePending || (aiPending && !aiOpen)) && (
           <p role="status" className="-mt-2 text-xs text-gray-500">
             {rationalePending ? "Explaining picks…" : "Planning…"}
           </p>
