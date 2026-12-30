@@ -478,7 +478,7 @@ export function CreateScheduleForm({
                 disabled={aiPending || !aiText.trim()}
                 className="rounded bg-black px-3 py-1.5 text-sm text-white disabled:opacity-50"
               >
-                {aiPending ? "Planning…" : "Plan with AI"}
+                {aiPending && !rationalePending ? "Planning…" : "Plan with AI"}
               </button>
               <button
                 type="button"
