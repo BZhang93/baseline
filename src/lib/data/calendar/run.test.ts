@@ -1,0 +1,194 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Tour } from "../../../generated/prisma/client";
+import type { FetchFn, PageSnapshot } from "./fetch";
+import { fetchWikitext } from "./fetch";
+import { geocodeTitles } from "./geocode";
+import { calendarSource, planCalendarImport, type CalendarDeps, type CategoryRow } from "./run";
+import type { ExistingEvent } from "./report";
+import { validateLoadedData } from "../validate";
+
+const fx = (n: string) => readFileSync(join(__dirname, "../__fixtures__", n), "utf8");
+const PAGES: Record<string, string> = {
+  "2027_ATP_Tour": fx("wikipedia-2027-atp-excerpt.wikitext"),
+  "2027_WTA_Tour": fx("wikipedia-2027-wta-excerpt.wikitext"),
+};
+
+// A fake Wikipedia: serves the saved pages and a coordinate for every article.
+function fakeFetch(opts: { missing?: string[]; noCoords?: boolean } = {}): FetchFn {
+  return async (url) => {
+    const u = new URL(url);
+    if (u.searchParams.get("action") === "parse") {
+      const page = u.searchParams.get("page")!;
+      if (opts.missing?.includes(page)) {
+        return { ok: true, status: 200, json: async () => ({ error: { code: "missingtitle", info: "no page" } }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ parse: { revid: page.includes("ATP") ? 111 : 222, wikitext: PAGES[page] } }) };
+    }
+    const titles = u.searchParams.get("titles")!.split("|");
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        query: { pages: titles.map((t) => ({ title: t, coordinates: opts.noCoords ? undefined : [{ lat: 10, lon: 20 }] })) },
+      }),
+    };
+  };
+}
+
+const row = (tour: Tour, tier: string, season: number): CategoryRow => ({
+  tour,
+  tier,
+  season,
+  pointsByRound: { W: 100, F: 60 },
+  prizeMoneyByRound: { W: 1000, F: 500 },
+  currency: "USD",
+  source: "curated",
+});
+const categories2026: CategoryRow[] = [
+  ...["ATP_250", "ATP_500", "ATP_1000", "GRAND_SLAM"].map((t) => row(Tour.ATP, t, 2026)),
+  ...["WTA_250", "WTA_500", "WTA_1000", "GRAND_SLAM"].map((t) => row(Tour.WTA, t, 2026)),
+];
+
+function deps(over: { existing?: ExistingEvent[]; fetchFn?: FetchFn; saved?: PageSnapshot[] } = {}): CalendarDeps {
+  return {
+    fetchFn: over.fetchFn ?? fakeFetch(),
+    saveSnapshot: (s) => void over.saved?.push(s),
+    db: {
+      existingEvents: async () => over.existing ?? [],
+      priorEvents: async () => [],
+      geoRows: async () => [],
+      categories: async () => categories2026,
+    },
+  };
+}
+const small = { ATP: 1, WTA: 1 }; // the saved excerpts are small pages
+
+describe("planCalendarImport", () => {
+  it("plans every singles event from both pages and writes nothing by itself", async () => {
+    const { report, writes } = await planCalendarImport({ season: 2027, tours: ["atp", "wta"], minEvents: small }, deps());
+    expect(report.diff.added).toHaveLength(22);
+    expect(report.blocking).toEqual([]);
+    expect(writes.tournaments).toHaveLength(22);
+    expect(report.revisions).toEqual([
+      { title: "2027_ATP_Tour", revid: 111 },
+      { title: "2027_WTA_Tour", revid: 222 },
+    ]);
+  });
+
+  it("keeps the raw page and its revision for reproducibility", async () => {
+    const saved: PageSnapshot[] = [];
+    await planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small }, deps({ saved }));
+    expect(saved.map((s) => [s.title, s.revid])).toEqual([["2027_ATP_Tour", 111], ["2027_WTA_Tour", 222]]);
+    expect(saved[0].wikitext).toContain("== Schedule ==");
+  });
+
+  it("only plans the requested tour, but still names shared events apart", async () => {
+    const { report, writes } = await planCalendarImport({ season: 2027, tours: ["wta"], minEvents: small }, deps());
+    expect(report.diff.added.every((p) => p.input.tour === Tour.WTA)).toBe(true);
+    expect(writes.tournaments.map((t) => t.name)).toContain("Brisbane International (WTA)");
+  });
+
+  it("a second run on the same data changes nothing", async () => {
+    const first = await planCalendarImport({ season: 2027, tours: ["atp", "wta"], minEvents: small }, deps());
+    const stored: ExistingEvent[] = first.writes.tournaments.map((t) => ({
+      id: t.name,
+      name: t.name,
+      tour: t.tour,
+      tier: t.tier,
+      city: t.city,
+      country: t.country,
+      countryCode: t.countryCode ?? null,
+      lat: t.lat ?? null,
+      long: t.long ?? null,
+      surface: t.surface,
+      startDate: t.startDate,
+      endDate: t.endDate,
+      drawSize: t.drawSize,
+      entryDeadline: null,
+      scheduleCount: 0,
+    }));
+    const second = await planCalendarImport({ season: 2027, tours: ["atp", "wta"], minEvents: small }, deps({ existing: stored }));
+    expect(second.report.diff.added).toHaveLength(0);
+    expect(second.report.diff.changed).toHaveLength(0);
+    expect(second.report.diff.unchanged).toHaveLength(22);
+    expect(second.writes.tournaments).toHaveLength(0);
+    expect(second.writes.categories).toHaveLength(0);
+  });
+
+  it("reports a moved event and a protected one without deleting anything", async () => {
+    const first = await planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small }, deps());
+    const t = first.writes.tournaments;
+    const stored: ExistingEvent[] = t.map((x) => ({
+      id: x.name, name: x.name, tour: x.tour, tier: x.tier, city: x.city, country: x.country,
+      countryCode: x.countryCode ?? null, lat: x.lat ?? null, long: x.long ?? null, surface: x.surface,
+      startDate: x.startDate, endDate: x.endDate, drawSize: x.drawSize, entryDeadline: null,
+      scheduleCount: x.name === "Doha Open" ? 2 : 0,
+    }));
+    stored[0] = { ...stored[0], startDate: new Date("2027-01-05T00:00:00Z") }; // the DB has an old date
+    stored.push({ ...stored[1], id: "x", name: "Doha Open", scheduleCount: 2 }); // in saved schedules, not on the page
+    const r = await planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small }, deps({ existing: stored }));
+    expect(r.report.diff.changed).toHaveLength(1);
+    expect(r.report.diff.missingFromSource.map((e) => [e.name, e.scheduleCount])).toEqual([["Doha Open", 2]]);
+    expect(r.writes.tournaments.map((x) => x.name)).toEqual([stored[0].name]); // missing events are never in the write set
+  });
+
+  it("stops the tour import when a page is missing", async () => {
+    const { report } = await planCalendarImport(
+      { season: 2027, tours: ["atp", "wta"], minEvents: small },
+      deps({ fetchFn: fakeFetch({ missing: ["2027_WTA_Tour"] }) }),
+    );
+    expect(report.blocking.join(" ")).toContain("WTA");
+    expect(report.blocking.join(" ")).toContain("missingtitle");
+  });
+
+  it("blocks when a page parses to far fewer events than expected", async () => {
+    const { report } = await planCalendarImport({ season: 2027, tours: ["atp"] }, deps());
+    expect(report.blocking.join(" ")).toContain("only 12 events");
+  });
+
+  it("looks up coordinates for a new city and flags them", async () => {
+    const { report } = await planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small }, deps());
+    expect(report.assumptions.geoWikipedia.length).toBeGreaterThan(0);
+    expect(report.assumptions.geoMissing).toHaveLength(0);
+    const { report: r2 } = await planCalendarImport(
+      { season: 2027, tours: ["atp"], minEvents: small },
+      deps({ fetchFn: fakeFetch({ noCoords: true }) }),
+    );
+    expect(r2.assumptions.geoMissing.length).toBeGreaterThan(0); // never invented
+  });
+
+  it("produces data the existing validator accepts", async () => {
+    const { writes } = await planCalendarImport({ season: 2027, tours: ["atp", "wta"], minEvents: small }, deps());
+    const data = { ...writes, rankings: [], tournaments: writes.tournaments };
+    const v = validateLoadedData(data, { expectedSeason: 2027 });
+    expect(v.errors).toEqual([]);
+    expect(calendarSource("t", writes).name).toBe("t");
+  });
+});
+
+describe("fetchWikitext / geocodeTitles", () => {
+  it("returns the text and revision id", async () => {
+    const s = await fetchWikitext("2027_ATP_Tour", fakeFetch());
+    expect([s.title, s.revid]).toEqual(["2027_ATP_Tour", 111]);
+  });
+  it("throws on an HTTP error", async () => {
+    const bad: FetchFn = async () => ({ ok: false, status: 503, json: async () => ({}) });
+    await expect(fetchWikitext("x", bad)).rejects.toThrow("503");
+  });
+  it("follows redirects when geocoding", async () => {
+    const f: FetchFn = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        query: {
+          redirects: [{ from: "Old City", to: "New City" }],
+          pages: [{ title: "New City", coordinates: [{ lat: 1.5, lon: 2.5 }] }],
+        },
+      }),
+    });
+    const m = await geocodeTitles(["Old City"], f);
+    expect(m.get("Old City")).toEqual({ lat: 1.5, long: 2.5 });
+  });
+});

@@ -1,0 +1,331 @@
+// Parses a Wikipedia season-calendar page (wikitext) into raw events plus a list
+// of things it could not parse (BRA-250). It never guesses and never drops a row
+// silently: anything it cannot place becomes a CalendarIssue the report shows.
+//
+// Relative imports only: this module is also run by the ingest script via tsx,
+// which does not resolve the "@/..." alias.
+import { Surface } from "../../../generated/prisma/client";
+
+export interface PageConfig {
+  /// "ATP" | "WTA" today; Challenger / WTA 125 pages plug in with their own config.
+  tour: string;
+  /// Wikipedia article title for a season, e.g. "2027_ATP_Tour".
+  page: (season: number) => string;
+  /// Page tier label -> the app's tier string (a TournamentCategory.tier).
+  tierMap: Record<string, string>;
+  /// Fewer events than this on the page means the page is probably broken.
+  minEvents: number;
+}
+
+export interface RawEvent {
+  tour: string;
+  displayName: string;
+  /// Wikipedia article the name links to (a stable-ish identifier), if any.
+  articleTitle: string | null;
+  city: string;
+  /// Link targets of the city text, used for geocoding.
+  cityTitles: string[];
+  countryName: string;
+  tierLabel: string;
+  tier: string;
+  surface: Surface;
+  indoor: boolean;
+  /// null when the page leaves the draw size blank.
+  drawSize: number | null;
+  startDate: Date;
+  endDate: Date;
+}
+
+export type IssueKind =
+  | "team-event"
+  | "season-finals"
+  | "unknown-tier"
+  | "no-date"
+  | "no-surface"
+  | "no-location"
+  | "unparsed-row"
+  | "duplicate"
+  | "no-category"
+  | "page-error";
+
+export interface CalendarIssue {
+  kind: IssueKind;
+  tour: string;
+  text: string;
+}
+
+export interface ParsedPage {
+  events: RawEvent[];
+  issues: CalendarIssue[];
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTH_NAMES = [
+  "january", "february", "march", "april", "may", "june",
+  "july", "august", "september", "october", "november", "december",
+];
+
+const TEAM_LABEL = /^(davis cup|united cup|laver cup|billie jean king cup|bjk cup|hopman cup|atp cup)/i;
+const FINALS_LABEL = /finals?\b/i;
+const SURFACE_LINE = /^(hard|clay|grass|carpet)\b/i;
+
+// Removes markup that confuses cell splitting: comments, references (whose
+// citations contain "|"), footnote and result-link templates.
+export function stripNoise(wikitext: string): string {
+  let s = wikitext.replace(/<!--[\s\S]*?-->/g, "");
+  s = s.replace(/<ref\b[^>]*\/>/gi, "");
+  s = s.replace(/<ref\b[^>]*>[\s\S]*?<\/ref>/gi, "");
+  // Innermost templates first, repeated, so nested {{efn|{{cite|...}}}} goes too.
+  let prev: string;
+  do {
+    prev = s;
+    s = s.replace(/\{\{[^{}]*\}\}/g, "");
+  } while (s !== prev);
+  return s.replace(/&nbsp;/g, " ");
+}
+
+// "[[Target|Display]]" -> "Display"; "[[Display]]" -> "Display".
+export function stripLinks(s: string): string {
+  return s.replace(/\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (_m, target, display) => display ?? target);
+}
+
+function linkTargets(s: string): string[] {
+  return [...s.matchAll(/\[\[([^\]|#]*)(?:[|#][^\]]*)?\]\]/g)].map((m) => m[1].trim());
+}
+
+function clean(s: string): string {
+  return stripLinks(s).replace(/'''?/g, "").replace(/\s+/g, " ").trim();
+}
+
+// Splits "attrs | content" at the first pipe that is outside [[ ]].
+function splitAttrs(raw: string): string {
+  let depth = 0;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw.startsWith("[[", i)) {
+      depth++;
+      i++;
+    } else if (raw.startsWith("]]", i)) {
+      depth = Math.max(0, depth - 1);
+      i++;
+    } else if (raw[i] === "|" && depth === 0) {
+      const before = raw.slice(0, i);
+      if (before.trim() === "" || /^\s*([\w-]+\s*=\s*("[^"]*"|'[^']*'|\S+)\s*)+$/.test(before)) {
+        return raw.slice(i + 1);
+      }
+      return raw;
+    }
+  }
+  return raw;
+}
+
+function cellsOf(rowChunk: string): string[] {
+  const cells: string[] = [];
+  for (const line of rowChunk.split("\n")) {
+    if (line.startsWith("{|") || line.startsWith("!") || line.startsWith("|+")) continue;
+    if (line.startsWith("|") && !line.startsWith("|-") && !line.startsWith("|}")) {
+      cells.push(splitAttrs(line.slice(1)).trim());
+    } else if (cells.length > 0 && !line.startsWith("|-") && !line.startsWith("|}")) {
+      cells[cells.length - 1] += "\n" + line;
+    }
+  }
+  return cells;
+}
+
+function monthIndex(token: string): number {
+  return MONTHS.indexOf(token.slice(0, 3).toLowerCase());
+}
+
+// "4 Jan" (ATP) or "Jan 4" (WTA) -> { month: 0-11, day }.
+function parseWeekLine(line: string): { month: number; day: number } | null {
+  const a = /^(\d{1,2})\s+([A-Za-z]{3,9})$/.exec(line.trim());
+  const b = /^([A-Za-z]{3,9})\s+(\d{1,2})$/.exec(line.trim());
+  const [dayStr, monStr] = a ? [a[1], a[2]] : b ? [b[2], b[1]] : [null, null];
+  if (dayStr == null || monStr == null) return null;
+  const month = monthIndex(monStr);
+  const day = Number(dayStr);
+  return month >= 0 && day >= 1 && day <= 31 ? { month, day } : null;
+}
+
+function parseWeekCell(content: string): { month: number; day: number }[] | null {
+  const dates = content
+    .replace(/<br\s*\/?>/gi, "\n")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map(parseWeekLine);
+  if (dates.length === 0 || dates.some((d) => d == null)) return null;
+  return dates as { month: number; day: number }[];
+}
+
+function eventLines(content: string): string[] {
+  return content
+    .split(/<br\s*\/?>|\n/i)
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+function looksLikeEventCell(lines: string[]): boolean {
+  return lines.some((l) => {
+    const t = clean(l);
+    return (
+      SURFACE_LINE.test(t) ||
+      /^(grand slam|atp|wta|itf|challenger|davis cup|united cup|laver cup|billie jean king cup)\b/i.test(t) ||
+      TEAM_LABEL.test(t)
+    );
+  });
+}
+
+function utcDate(year: number, month: number, day: number): Date {
+  return new Date(Date.UTC(year, month, day));
+}
+
+function addDays(d: Date, n: number): Date {
+  return new Date(d.getTime() + n * 86400000);
+}
+
+function surfaceOf(token: string): Surface {
+  switch (token.toLowerCase()) {
+    case "hard":
+      return Surface.HARD;
+    case "clay":
+      return Surface.CLAY;
+    case "grass":
+      return Surface.GRASS;
+    default:
+      return Surface.CARPET;
+  }
+}
+
+export function parseCalendarPage(
+  wikitext: string,
+  config: PageConfig,
+  season: number,
+): ParsedPage {
+  const events: RawEvent[] = [];
+  const issues: CalendarIssue[] = [];
+  const text = stripNoise(wikitext);
+
+  const start = text.search(/^==\s*Schedule\s*==\s*$/m);
+  if (start < 0) {
+    issues.push({ kind: "unparsed-row", tour: config.tour, text: 'No "Schedule" section found' });
+    return { events, issues };
+  }
+  const afterStart = text.slice(start + 1);
+  const next = afterStart.search(/\n==[^=]/);
+  const schedule = next < 0 ? afterStart : afterStart.slice(0, next);
+
+  // Month sections: "=== January ===" followed by a table.
+  const sections = schedule.split(/^===\s*([A-Za-z]+)\s*===\s*$/m);
+  for (let i = 1; i < sections.length; i += 2) {
+    const monthName = sections[i].toLowerCase();
+    const headingMonth = MONTH_NAMES.indexOf(monthName);
+    if (headingMonth < 0) continue; // not a month section
+    const body = sections[i + 1] ?? "";
+    const tableStart = body.indexOf("{|");
+    const tableEnd = body.indexOf("\n|}");
+    if (tableStart < 0 || tableEnd < 0) continue;
+    const table = body.slice(tableStart, tableEnd);
+
+    let weekDates: { month: number; day: number }[] | null = null;
+    for (const rowChunk of table.split(/\n\|-[^\n]*/)) {
+      const cells = cellsOf(rowChunk);
+      if (cells.length === 0) continue;
+
+      let rest = cells;
+      const weekParsed = parseWeekCell(cells[0]);
+      if (weekParsed) {
+        weekDates = weekParsed;
+        rest = cells.slice(1);
+      }
+
+      const eventCell = rest.find((c) => c.includes("[[") || SURFACE_LINE.test(c));
+      if (!eventCell) continue; // result-only continuation row
+      const lines = eventLines(eventCell);
+      if (!looksLikeEventCell(lines)) continue; // e.g. a result cell with a player link
+
+      const rawName = lines[0] ?? "";
+      const name = clean(rawName);
+      const flat = lines.map(clean);
+
+      // Team events and season finals are out of scope: report, never import.
+      const tierLine = flat.find(
+        (l) => /^(grand slam|atp\b|wta\b|itf\b|challenger\b)/i.test(l) || TEAM_LABEL.test(l),
+      );
+      const surfaceLine = flat.find((l) => SURFACE_LINE.test(l));
+      // Team events: a team-event tier or name, or a "N teams" draw.
+      if (
+        TEAM_LABEL.test(name) ||
+        (tierLine != null && TEAM_LABEL.test(tierLine)) ||
+        (surfaceLine != null && /\bteams?\b/i.test(surfaceLine))
+      ) {
+        issues.push({ kind: "team-event", tour: config.tour, text: name });
+        continue;
+      }
+      if ((tierLine && FINALS_LABEL.test(tierLine)) || FINALS_LABEL.test(name)) {
+        issues.push({ kind: "season-finals", tour: config.tour, text: name });
+        continue;
+      }
+      if (!surfaceLine && tierLine == null) {
+        issues.push({ kind: "unparsed-row", tour: config.tour, text: flat.join(" | ").slice(0, 160) });
+        continue;
+      }
+
+      const tierLabel = tierLine ?? "";
+      const tier = config.tierMap[tierLabel];
+      if (!tier) {
+        issues.push({ kind: "unknown-tier", tour: config.tour, text: `${name} (${tierLabel || "no tier"})` });
+        continue;
+      }
+      if (!surfaceLine) {
+        issues.push({ kind: "no-surface", tour: config.tour, text: name });
+        continue;
+      }
+
+      // Location is the line after the name; "City, Country" or "A / B, Country".
+      const locRawIdx = lines.findIndex((l, idx) => idx > 0 && /,/.test(clean(l)) && !SURFACE_LINE.test(clean(l)) && clean(l) !== tierLabel);
+      const locRaw = locRawIdx > 0 ? lines[locRawIdx] : "";
+      const locText = clean(locRaw);
+      const comma = locText.lastIndexOf(",");
+      if (!locText || comma < 0) {
+        issues.push({ kind: "no-location", tour: config.tour, text: name });
+        continue;
+      }
+      const city = locText.slice(0, comma).trim();
+      const countryName = locText.slice(comma + 1).trim();
+
+      if (!weekDates || weekDates.length === 0) {
+        issues.push({ kind: "no-date", tour: config.tour, text: name });
+        continue;
+      }
+      // A "January" table can list the last days of December, and the reverse.
+      const yearFor = (m: number) =>
+        headingMonth === 0 && m === 11 ? season - 1 : headingMonth === 11 && m === 0 ? season + 1 : season;
+      const first = weekDates[0];
+      const last = weekDates[weekDates.length - 1];
+      const startDate = utcDate(yearFor(first.month), first.month, first.day);
+      const endDate = addDays(utcDate(yearFor(last.month), last.month, last.day), 6);
+
+      const surfaceToken = /^(hard|clay|grass|carpet)/i.exec(surfaceLine)![1];
+      const indoor = /\(i\)/i.test(surfaceLine);
+      const drawMatch = /(\d+)\s*S\b/.exec(surfaceLine) ?? /[–-]\s*(\d+)\s*\/\s*\d+\s*$/.exec(surfaceLine);
+
+      const nameTargets = linkTargets(rawName);
+      events.push({
+        tour: config.tour,
+        displayName: name,
+        articleTitle: nameTargets[0] || null,
+        city,
+        cityTitles: linkTargets(locRaw),
+        countryName,
+        tierLabel,
+        tier,
+        surface: surfaceOf(surfaceToken),
+        indoor,
+        drawSize: drawMatch ? Number(drawMatch[1]) : null,
+        startDate,
+        endDate,
+      });
+    }
+  }
+  return { events, issues };
+}
