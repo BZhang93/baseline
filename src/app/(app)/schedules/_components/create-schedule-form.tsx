@@ -771,7 +771,9 @@ export function CreateScheduleForm({
                           <span>
                             ≈{v.expectedPoints} pts{v.resultLabel ? ` · reach ~${v.resultLabel}` : ""}
                           </span>
-                          <GapBadge gap={{ status: t.acceptance, spots: t.acceptanceSpots }} />
+                          {t.acceptance !== "unknown" && (
+                            <GapBadge gap={{ status: t.acceptance, spots: t.acceptanceSpots }} />
+                          )}
                         </>
                       )}
                     </div>
@@ -953,7 +955,9 @@ export function CreateScheduleForm({
                     <span>
                       ≈{v.expectedPoints} pts · {formatMoney(v.expectedPrize)}
                     </span>
-                    <GapBadge gap={{ status: t.acceptance, spots: t.acceptanceSpots }} />
+                    {t.acceptance !== "unknown" && (
+                      <GapBadge gap={{ status: t.acceptance, spots: t.acceptanceSpots }} />
+                    )}
                   </div>
                 </div>
                 {collides ? (

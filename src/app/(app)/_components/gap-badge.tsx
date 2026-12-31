@@ -3,7 +3,9 @@ import type { AcceptanceStatus, GapView } from "@/lib/tournaments";
 // The one acceptance badge (PRD §6.3.1), used everywhere an event shows whether
 // the player is likely to get in. Colors: In = green, Out = red, Borderline and
 // Unknown = gray; the words carry the meaning too. `spots` / `points` are
-// optional so compact lists that only know the status still render it.
+// optional so compact lists that only know the status still render it. Those
+// lists (the picker and swap list) skip the Unknown badge, so a player with no
+// cutoff data does not see "Cutoff N/A" on every row.
 export function GapBadge({
   gap,
 }: {
