@@ -761,7 +761,7 @@ export function CreateScheduleForm({
                       <span className="text-gray-400">{i + 1}.</span> {t.name}{" "}
                       <span className="text-gray-500">· {formatDateRange(t.startDate, t.endDate)}</span>
                     </div>
-                    <div className="mt-0.5 flex items-center gap-2 text-xs text-gray-500">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
                       {isConflict ? (
                         <span className="rounded bg-red-100 px-1.5 py-0.5 text-red-700">
                           Same-week conflict · not counted
@@ -771,8 +771,8 @@ export function CreateScheduleForm({
                           <span>
                             ≈{v.expectedPoints} pts{v.resultLabel ? ` · reach ~${v.resultLabel}` : ""}
                           </span>
-                          {t.acceptance !== "unknown" && (
-                            <GapBadge gap={{ status: t.acceptance, spots: t.acceptanceSpots }} />
+                          {t.gap.status !== "unknown" && (
+                            <GapBadge gap={t.gap} />
                           )}
                         </>
                       )}
@@ -955,8 +955,8 @@ export function CreateScheduleForm({
                     <span>
                       ≈{v.expectedPoints} pts · {formatMoney(v.expectedPrize)}
                     </span>
-                    {t.acceptance !== "unknown" && (
-                      <GapBadge gap={{ status: t.acceptance, spots: t.acceptanceSpots }} />
+                    {t.gap.status !== "unknown" && (
+                      <GapBadge gap={t.gap} />
                     )}
                   </div>
                 </div>

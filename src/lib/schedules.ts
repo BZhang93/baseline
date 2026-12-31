@@ -9,6 +9,8 @@ import {
   computeGap,
   type CutoffAndGap,
   type AcceptanceStatus,
+  type GapView,
+  type RankingLookup,
 } from "@/lib/tournaments";
 import type { CutoffBasis, EventChange } from "@/lib/cutoff-estimate";
 import { roundValue } from "@/lib/round-values";
@@ -43,23 +45,14 @@ type ScorableTournament = {
   cutoff: { liveCutoffRank: number | null } | null;
 };
 
-// The player's acceptance gap for one event (rank vs the live cutoff estimate).
-function gapFor(
-  t: ScorableTournament,
-  player: Pick<Player, "ranking" | "rankingTour"> | null,
-) {
-  const eventRankingTour = rankingTourFor(t.tour);
-  const rank =
-    eventRankingTour != null && eventRankingTour === player?.rankingTour ? player.ranking : null;
-  const cutoffRank = t.cutoff?.liveCutoffRank ?? null;
-  return { rank, cutoffRank, gap: computeGap(rank, cutoffRank, null, null) };
-}
-
 function toCandidate(
   t: ScorableTournament,
   player: Pick<Player, "ranking" | "rankingTour"> | null,
 ): CandidateEvent {
-  const { rank, cutoffRank, gap } = gapFor(t, player);
+  const eventRankingTour = rankingTourFor(t.tour);
+  const rank =
+    eventRankingTour != null && eventRankingTour === player?.rankingTour ? player.ranking : null;
+  const cutoffRank = t.cutoff?.liveCutoffRank ?? null;
   return {
     id: t.id,
     startDate: t.startDate,
@@ -73,7 +66,7 @@ function toCandidate(
     currency: t.category?.currency ?? "USD",
     fieldRefRank: cutoffRank,
     playerRankForEvent: rank,
-    acceptance: gap.status,
+    acceptance: computeGap(rank, cutoffRank, null, null).status,
   };
 }
 
@@ -522,9 +515,26 @@ export interface PickerCandidate extends PickerTournament {
   fieldRefRank: number | null; // live cutoff rank (field-strength proxy)
   playerRankForEvent: number | null; // player's applicable rank, else null
   acceptance: AcceptanceStatus;
-  // Ranking spots below the cutoff estimate (0 if in), so the shared badge can say
-  // "12 spots short". Null when unknown.
-  acceptanceSpots: number | null;
+  // Display-only acceptance readout, computed with the same rule as Browse,
+  // Compare and schedule detail (estimated cutoff, rank comparable across tours),
+  // so one event shows one answer everywhere. The optimizer keeps using
+  // `acceptance` above.
+  gap: GapView;
+}
+
+// The picker's per-event gap: identical to Browse/Compare/detail by construction.
+export function pickerGap(
+  t: { tour: Tour; cutoff: { historicalCutoffRank: number | null } | null },
+  estimatedRank: number | null,
+  pointsAt: RankingLookup,
+  player: Pick<Player, "ranking" | "rankingTour"> | null,
+): GapView {
+  return buildCutoffAndGap(
+    t.tour,
+    { liveCutoffRank: estimatedRank, historicalCutoffRank: t.cutoff?.historicalCutoffRank ?? null },
+    pointsAt,
+    player,
+  ).gap;
 }
 
 // Candidate events for the create-schedule picker + optimizer. Scoped to the
@@ -533,15 +543,19 @@ export interface PickerCandidate extends PickerTournament {
 export async function getScheduleCandidates(
   player: Pick<Player, "ranking" | "rankingTour" | "circuit">,
 ): Promise<PickerCandidate[]> {
-  const rows = await prisma.tournament.findMany({
-    where: player.circuit ? { circuit: player.circuit } : undefined,
-    include: { category: true, cutoff: true },
-    orderBy: { startDate: "asc" },
-  });
+  const [rows, pointsAt, estimates] = await Promise.all([
+    prisma.tournament.findMany({
+      where: player.circuit ? { circuit: player.circuit } : undefined,
+      include: { category: true, cutoff: true },
+      orderBy: { startDate: "asc" },
+    }),
+    loadRankingLookup(),
+    getCutoffEstimates(player.circuit ?? null),
+  ]);
   return rows.map((t) => ({
     // Optimizer fields (rank/cutoff/acceptance) via the shared mapping…
     ...toCandidate(t, player),
-    acceptanceSpots: gapFor(t, player).gap.spots,
+    gap: pickerGap(t, estimates.get(t.id)?.rank ?? null, pointsAt, player),
     // …plus the display fields the picker needs.
     name: t.name,
     tour: t.tour,

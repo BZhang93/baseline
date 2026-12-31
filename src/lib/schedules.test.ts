@@ -6,8 +6,11 @@ import {
   parseEventIdsParam,
   scheduleIsPast,
   eventTimeBucket,
+  pickerGap,
   type LegEvent,
 } from "./schedules";
+import { buildCutoffAndGap } from "./tournaments";
+import { Tour } from "@/generated/prisma/client";
 
 describe("eventTimeBucket", () => {
   const now = new Date("2026-08-05T12:00:00Z");
@@ -162,5 +165,43 @@ describe("parseEventIdsParam", () => {
 
   it("de-duplicates", () => {
     expect(parseEventIdsParam("a,a,b", valid)).toEqual(["a", "b"]);
+  });
+});
+
+describe("pickerGap (one answer on every screen)", () => {
+  const noPoints = () => null;
+  const player = { ranking: 250, rankingTour: Tour.ATP };
+
+  it("matches buildCutoffAndGap for the same event", () => {
+    const t = { tour: Tour.ATP, cutoff: { historicalCutoffRank: 180 } };
+    expect(pickerGap(t, 240, noPoints, player)).toEqual(
+      buildCutoffAndGap(
+        t.tour,
+        { liveCutoffRank: 240, historicalCutoffRank: 180 },
+        noPoints,
+        player,
+      ).gap,
+    );
+  });
+
+  it("gives a Challenger event a real gap for an ATP-ranked player (BRA-88), not unknown", () => {
+    const t = { tour: Tour.CHALLENGER, cutoff: null };
+    const gap = pickerGap(t, 230, noPoints, player);
+    expect(gap.status).toBe("out");
+    expect(gap.spots).toBe(20);
+  });
+
+  it("uses the estimated cutoff rank, not a different stored one", () => {
+    const t = { tour: Tour.ATP, cutoff: { historicalCutoffRank: 100 } };
+    // Estimate says cutoff 245 => 5 spots short (borderline); a stale stored
+    // value of 100 would have said 150 short (out).
+    expect(pickerGap(t, 245, noPoints, player).status).toBe("borderline");
+    expect(pickerGap(t, 100, noPoints, player).status).toBe("out");
+  });
+
+  it("is unknown without a cutoff estimate or without a ranking", () => {
+    const t = { tour: Tour.ATP, cutoff: null };
+    expect(pickerGap(t, null, noPoints, player).status).toBe("unknown");
+    expect(pickerGap(t, 200, noPoints, { ranking: null as unknown as number, rankingTour: Tour.ATP }).status).toBe("unknown");
   });
 });

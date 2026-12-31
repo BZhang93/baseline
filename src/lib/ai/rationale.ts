@@ -12,7 +12,7 @@ export interface PickFact {
   surface: string;
   expectedPoints: number;
   expectedPrize: number;
-  reach: string; // acceptance/reachability, e.g. "in" | "borderline" | "reach" | "unknown"
+  reach: string; // acceptance/reachability, e.g. "in" | "borderline" | "out" | "unknown"
 }
 
 export interface RationaleContext {

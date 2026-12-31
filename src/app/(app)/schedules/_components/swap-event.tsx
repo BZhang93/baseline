@@ -58,8 +58,8 @@ export function SwapEvent({
                   {formatMoney(v.expectedPrize)}{" "}
                   <span className={deltaClass(dPrize)}>({signed(dPrize)})</span>
                 </span>
-                {a.acceptance !== "unknown" && (
-                  <GapBadge gap={{ status: a.acceptance, spots: a.acceptanceSpots }} />
+                {a.gap.status !== "unknown" && (
+                  <GapBadge gap={a.gap} />
                 )}
                 <button
                   disabled={isPending}
