@@ -1,0 +1,195 @@
+<!-- fixture: excerpt of en.wikipedia.org/wiki/2027_WTA_Tour, revision 1393816928; CC BY-SA 4.0 -->
+== Schedule ==
+This is the published schedule of events on the 2027 calendar as of 27 November 2026. The calendar is subject to change.<ref name="2027-calendar" /><ref name="2027-calendar-pdf" />
+
+Weeks follow the WTA's published calendar. Financial figures, where available, are the WTA's total financial commitments.{{efn|The WTA labels these amounts "Total $ Commitment". They are not necessarily the women's prize-money totals. Unpublished financial figures, qualifying draw sizes and results are left blank.}} S denotes singles players, D doubles teams, and (i) an indoor event.
+
+; Key
+
+{| class="wikitable nowrap" style="font-size:95%;"
+|- style="background:#F3E6D7;"
+|[[Grand Slam (tennis)|Grand Slam]]
+|- style="background:#FFFFCC;"
+|[[WTA Finals]]
+|- style="background:#E9E9E9;"
+|[[WTA 1000 tournaments|WTA 1000]]
+|- style="background:#D4F1C5;"
+|[[WTA 500 tournaments|WTA 500]]
+|- style="background:#FFFFFF;"
+|[[WTA 250 tournaments|WTA 250]]
+|- style="background:#ECF2FF;"
+|Team events
+|}
+{{clear}}
+
+=== January ===
+{| class="wikitable" style="font-size:95%;"
+! scope="col" style="width:48px;" |Week
+! scope="col" style="width:250px;" |Tournament
+! scope="col" style="width:200px;" |Champions
+! scope="col" style="width:200px;" |Runners-up
+! scope="col" style="width:190px;" |Semifinalists
+! scope="col" style="width:190px;" |Quarterfinalists
+|- style="vertical-align:top;"
+| rowspan="5" |Jan 4
+| style="background:#ECF2FF;" |[[2027 United Cup|United Cup]]<ref name="wta-2027-2084">{{cite web |title=United Cup 2027 – Overview |url=https://www.wtatennis.com/tournaments/2084/united-cup/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref>
+[[Perth]] / [[Sydney]], Australia<br>
+United Cup<br>
+Hard – $6,198,512 – 18 teams
+|
+|
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" style="background:#D4F1C5;" |[[2027 Brisbane International|Brisbane International]]<ref name="wta-2027-800">{{cite web |title=Brisbane International presented by ANZ 2027 – Overview |url=https://www.wtatennis.com/tournaments/800/brisbane/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref><br/>
+[[Brisbane]], Australia<br/>
+WTA 500<br/>
+Hard – $1,206,446 – 48S/16D<br/>
+{{dlt|2027 Brisbane International}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" style="background:#FFFFFF;" |[[2027 ASB Classic|Auckland Open]]<ref name="wta-2027-1049">{{cite web |title=ASB Classic 2027 – Overview |url=https://www.wtatennis.com/tournaments/1049/auckland/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref><br/>
+[[Auckland]], New Zealand<br/>
+WTA 250<br/>
+Hard – $291,847 – 32S/16D<br/>
+{{dlt|2027 ASB Classic}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="4" |Jan 11
+| rowspan="2" style="background:#D4F1C5;" |[[2027 Adelaide International|Adelaide International]]<ref name="wta-2027-2014">{{cite web |title=Adelaide International 2027 – Overview |url=https://www.wtatennis.com/tournaments/2014/adelaide/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref><br/>
+[[Adelaide]], Australia<br/>
+WTA 500<br/>
+Hard – $1,206,446 – 30S/16D<br/>
+{{dlt|2027 Adelaide International}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" style="background:#FFFFFF;" |[[2027 Hobart International|Hobart International]]<ref name="wta-2027-1050">{{cite web |title=Hobart International 2027 – Overview |url=https://www.wtatennis.com/tournaments/1050/hobart/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref><br/>
+[[Hobart]], Australia<br/>
+WTA 250<br/>
+Hard – $291,847 – 32S/16D<br/>
+{{dlt|2027 Hobart International}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="3" |Jan 18
+Jan 25
+| rowspan="3" style="background:#F3E6D7;" |[[2027 Australian Open|Australian Open]]<ref name="wta-2027-901">{{cite web |title=Australian Open 2027 – Overview |url=https://www.wtatennis.com/tournaments/901/australian-open/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref><br/>
+[[Melbourne]], Australia<br/>
+Grand Slam<br/>
+Hard –  – 128S/64D<br/>
+{{dlt|2027 Australian Open|xd=1}}
+|
+|
+| rowspan="3" |
+| rowspan="3" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+|
+|
+|}
+
+=== April ===
+{| class="wikitable" style="font-size:95%;"
+! scope="col" style="width:48px;" |Week
+! scope="col" style="width:250px;" |Tournament
+! scope="col" style="width:200px;" |Champions
+! scope="col" style="width:200px;" |Runners-up
+! scope="col" style="width:190px;" |Semifinalists
+! scope="col" style="width:190px;" |Quarterfinalists
+|- style="vertical-align:top;"
+| rowspan="2" |Apr 5
+| rowspan="2" style="background:#D4F1C5;" |[[Upper Austria Ladies Linz|Upper Austria Ladies Linz]]<ref name="wta-2027-528">{{cite web |title=Upper Austria Ladies Linz 2027 – Overview |url=https://www.wtatennis.com/tournaments/528/linz/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref><br/>
+[[Linz]], Austria<br/>
+WTA 500<br/>
+Clay (i) –  – <br/>
+{{dlt|2027 Upper Austria Ladies Linz}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="4" |Apr 12
+| rowspan="2" style="background:#D4F1C5;" |[[Porsche Tennis Grand Prix|Stuttgart Open]]<ref name="wta-2027-1051">{{cite web |title=Porsche Tennis Grand Prix 2027 – Overview |url=https://www.wtatennis.com/tournaments/1051/stuttgart/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref><br/>
+[[Stuttgart]], Germany<br/>
+WTA 500<br/>
+Clay (i) –  – <br/>
+{{dlt|2027 Porsche Tennis Grand Prix}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" style="background:#FFFFFF;" |[[Open de Rouen|Open de Rouen]]<ref name="wta-2027-2066">{{cite web |title=Open Capfinances Rouen Métropole 2027 – Overview |url=https://www.wtatennis.com/tournaments/2066/rouen/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref><br/>
+[[Rouen]], France<br/>
+WTA 250<br/>
+Clay (i) –  – <br/>
+{{dlt|2027 Open de Rouen}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" |Apr 19
+Apr 26
+| rowspan="2" style="background:#E9E9E9;" |[[Mutua Madrid Open|Madrid Open]]<ref name="wta-2027-1038">{{cite web |title=Mutua Madrid Open 2027 – Overview |url=https://www.wtatennis.com/tournaments/1038/madrid/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref><br/>
+[[Madrid]], Spain<br/>
+WTA 1000<br/>
+Clay –  – <br/>
+{{dlt|2027 Mutua Madrid Open}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" |Apr 26
+| rowspan="2" style="background:#FFFFFF;" |[[Grand Prix SAR La Princesse Lalla Meryem|Morocco Open]]<ref name="wta-2027-1005">{{cite web |title=Grand Prix Son Altesse Royale La Princesse Lalla Meryem 2027 – Overview |url=https://www.wtatennis.com/tournaments/1005/rabat/2027 |access-date=27 November 2026 |website=Women's Tennis Association}}</ref><br/>
+[[Rabat]], Morocco<br/>
+WTA 250<br/>
+Clay –  – <br/>
+{{dlt|2027 Grand Prix SAR La Princesse Lalla Meryem}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|}
+

@@ -1,0 +1,239 @@
+<!-- fixture: excerpt of en.wikipedia.org/wiki/2027_ATP_Tour, revision 1393858408; CC BY-SA 4.0 -->
+== Schedule ==
+This is the published schedule for the 2027 season as of 27 November 2026. The first column identifies the tour's calendar weeks; some events begin before the Monday shown. The Davis Cup qualifying rounds and Finals are listed separately.<ref name="2027-calendar">{{cite web |date=22 December 2026 |title=2027 ATP Tour and Challenger Tour calendar |url=https://www.atptour.com/-/media/files/calendar-pdfs/2027/2027-atp-challenger-calendar-as-of-22-december-2026.pdf |accessdate=24 December 2026 |website=ATP Tour |pages=3–4 |format=PDF}}</ref>
+
+S denotes singles players, D doubles teams, and (i) an indoor event.
+
+; Key
+
+{| class="wikitable nowrap" style="font-size:95%;"
+|- style="background:#F3E6D7;"
+|[[Grand Slam (tennis)|Grand Slam]]
+|- style="background:#FFFFCC;"
+|[[ATP Finals]] / [[Next Generation ATP Finals|Next Gen ATP Finals]]
+|- style="background:#E9E9E9;"
+|[[ATP Tour Masters 1000|ATP Masters 1000]]
+|- style="background:#D4F1C5;"
+|[[ATP 500 tournaments|ATP 500]]
+|- style="background:#FFFFFF;"
+|[[ATP 250 tournaments|ATP 250]]
+|- style="background:#ECF2FF;"
+|Team events
+|}
+{{clear}}
+
+=== January ===
+{| class="wikitable" style="font-size:95%;"
+! scope="col" style="width:48px;" |Week
+! scope="col" style="width:250px;" |Tournament
+! scope="col" style="width:200px;" |Champions
+! scope="col" style="width:200px;" |Runners-up
+! scope="col" style="width:190px;" |Semifinalists
+! scope="col" style="width:190px;" |Quarterfinalists
+|- style="vertical-align:top;"
+| rowspan="5" |4 Jan
+| style="background:#ECF2FF;" |[[2027 United Cup|United Cup]]<br/>[[Perth]] / [[Sydney]], Australia<br/>United Cup<br/>Hard –  – 18 teams
+|
+|
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" style="background:#FFFFFF;" |[[2027 Brisbane International|Brisbane International]]<br/>[[Brisbane]], Australia<br/>ATP 250<br/>Hard –  – 32S<br/>
+{{dlt|2027 Brisbane International}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" style="background:#FFFFFF;" |[[2027 ATP Hong Kong Tennis Open|Hong Kong Open]]<br/>[[Hong Kong]], Hong Kong<br/>ATP 250<br/>Hard –  – 28S<br/>
+{{dlt|2027 ATP Hong Kong Tennis Open}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="4" |11 Jan
+| rowspan="2" style="background:#FFFFFF;" |[[2027 Adelaide International|Adelaide International]]<br/>[[Adelaide]], Australia<br/>ATP 250<br/>Hard –  – 28S<br/>
+{{dlt|2027 Adelaide International}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" style="background:#FFFFFF;" |[[2027 ASB Classic|Auckland Open]]<br/>[[Auckland]], New Zealand<br/>ATP 250<br/>Hard –  – 28S<br/>
+{{dlt|2027 ASB Classic}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="3" |18 Jan
+25 Jan
+| rowspan="3" style="background:#F3E6D7;" |[[2027 Australian Open|Australian Open]]<br/>[[Melbourne]], Australia<br/>Grand Slam<br/>Hard –  – 128S<br/>
+{{dlt|2027 Australian Open|xd=1}}
+|
+|
+| rowspan="3" |
+| rowspan="3" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+|
+|
+|}
+
+=== March ===
+{| class="wikitable" style="font-size:95%;"
+! scope="col" style="width:48px;" |Week
+! scope="col" style="width:250px;" |Tournament
+! scope="col" style="width:200px;" |Champions
+! scope="col" style="width:200px;" |Runners-up
+! scope="col" style="width:190px;" |Semifinalists
+! scope="col" style="width:190px;" |Quarterfinalists
+|- style="vertical-align:top;"
+| rowspan="2" |1 Mar
+8 Mar
+| rowspan="2" style="background:#E9E9E9;" |[[BNP Paribas Open|Indian Wells Open]]<br/>
+[[Indian Wells, California|Indian Wells]], United States<br/>
+ATP Masters 1000<br/>
+Hard –  – 96S<br/>
+{{dlt|2027 BNP Paribas Open|xd=1}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" |15 Mar
+22 Mar
+| rowspan="2" style="background:#E9E9E9;" |[[Miami Open (tennis)|Miami Open]]<br/>
+[[Miami Gardens, Florida|Miami Gardens]], United States<br/>
+ATP Masters 1000<br/>
+Hard –  – 96S<br/>
+{{dlt|2027 Miami Open}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="6" |29 Mar
+| rowspan="2" style="background:#FFFFFF;" |[[Tiriac Open|Romanian Open]]<br/>
+[[Bucharest]], Romania<br/>
+ATP 250<br/>
+Clay –  – 28S<br/>
+{{dlt|2027 Tiriac Open}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" style="background:#FFFFFF;" |[[U.S. Men's Clay Court Championships|U.S. Men's Clay Court Championships]]<br/>
+[[Houston]], United States<br/>
+ATP 250<br/>
+Clay –  – 28S<br/>
+{{dlt|2027 U.S. Men's Clay Court Championships}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" style="background:#FFFFFF;" |[[Grand Prix Hassan II|Grand Prix Hassan II]]<br/>
+[[Marrakesh|Marrakech]], Morocco<br/>
+ATP 250<br/>
+Clay –  – 28S<br/>
+{{dlt|2027 Grand Prix Hassan II}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|}
+
+=== November ===
+{| class="wikitable" style="font-size:95%;"
+! scope="col" style="width:48px;" |Week
+! scope="col" style="width:250px;" |Tournament
+! scope="col" style="width:200px;" |Champions
+! scope="col" style="width:200px;" |Runners-up
+! scope="col" style="width:190px;" |Semifinalists
+! scope="col" style="width:190px;" |Quarterfinalists
+|- style="vertical-align:top;"
+| rowspan="2" |1 Nov
+| rowspan="2" style="background:#E9E9E9;" |[[Paris Masters|Paris Masters]]<br/>
+[[Nanterre]], France<br/>
+ATP Masters 1000<br/>
+Hard (i) –  – 56S<br/>
+{{dlt|2027 Paris Masters}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" |8 Nov
+| rowspan="2" style="background:#FFFFFF;" |[[European Open (tennis)|European Open]]<br/>
+[[Brussels]], Belgium<br/>
+ATP 250<br/>
+Hard (i) –  – 28S<br/>
+{{dlt|2027 European Open}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="2" |15 Nov
+| rowspan="2" style="background:#FFFFCC;" |[[ATP Finals|ATP Finals]]<br/>
+[[Turin]], Italy<br/>
+ATP Finals<br/>
+Hard (i) –  – 8S<br/>
+{{dlt|2027 ATP Finals}}
+|
+|
+| rowspan="2" |
+| rowspan="2" |
+|- style="vertical-align:top;"
+|
+|
+|- style="vertical-align:top;"
+| rowspan="1" |22 Nov
+| style="background:#ECF2FF;" |[[2027 Davis Cup Finals|Davis Cup Finals]]
+[[Turin]], Italy
+Davis Cup
+Hard (i) –  – 8 teams
+|
+|
+|
+|
+|}
+

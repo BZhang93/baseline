@@ -130,6 +130,18 @@ Check it's healthy: open [http://localhost:3000/api/health](http://localhost:300
 | `pnpm db:migrate`   | Create/apply a database migration (development)          |
 | `pnpm db:deploy`    | Apply migrations (production/CI)                         |
 | `pnpm db:studio`    | Open Prisma Studio (a visual DB browser)                 |
+| `pnpm ingest:calendar --season 2027` | Dry-run a season calendar import (ATP, WTA) from Wikipedia; add `--write` to apply |
+
+### Importing a season calendar
+
+`pnpm ingest:calendar --season 2027` reads that season's ATP and WTA calendars from Wikipedia
+(text available under CC BY-SA 4.0), compares them with the database, and prints a report: events
+to add or change, events it could not parse (team events and season finals are listed, not
+imported), and every value it filled in (draw sizes from last season or the tier, coordinates for
+new cities, points and prize tables carried forward as estimates). It writes nothing unless you
+pass `--write`, and refuses to write while the report has blocking problems. It only adds or
+updates events; it never deletes. Raw pages are saved under `.ingest/` with their revision IDs.
+Challenger and WTA 125 are the next tours to add. See BRA-250.
 
 ## How the code is organized
 

@@ -26,6 +26,9 @@
 # production
 /build
 
+# calendar import: saved raw Wikipedia pages
+/.ingest/
+
 # misc
 .DS_Store
 *.pem
