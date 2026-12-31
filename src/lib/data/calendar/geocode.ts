@@ -20,15 +20,21 @@ export async function geocodeTitles(titles: string[], fetchFn: FetchFn): Promise
     const url =
       `${API}?action=query&prop=coordinates&colimit=max&redirects=1&format=json&formatversion=2` +
       `&titles=${encodeURIComponent(batch.join("|"))}`;
-    const res = await fetchFn(url, { headers: HEADERS });
-    if (!res.ok) continue; // a failed lookup leaves the city "missing", which is flagged
-    const body = (await res.json()) as {
+    let res: Awaited<ReturnType<FetchFn>>;
+    let body: {
       query?: {
         normalized?: { from: string; to: string }[];
         redirects?: { from: string; to: string }[];
         pages?: { title: string; coordinates?: { lat: number; lon: number }[] }[];
       };
     };
+    try {
+      res = await fetchFn(url, { headers: HEADERS });
+      if (!res.ok) continue; // a failed lookup leaves the city "missing", which is flagged
+      body = (await res.json()) as typeof body;
+    } catch {
+      continue; // network or parse failure: same, the city stays "missing" and is flagged
+    }
     const q = body.query;
     if (!q?.pages) continue;
     const resolved = new Map<string, string>(); // requested title -> final page title

@@ -120,10 +120,14 @@ describe("diffCalendar: keys and safety", () => {
     expect(blocking[0]).toContain("2 saved schedule");
   });
 
-  it("does not block a possible rename that no saved schedule uses", () => {
-    const diff = diffCalendar([planned("New Name")], [existing("Old Name")], ["ATP"]);
+  it("blocks any possible rename (a duplicate row otherwise), and it can be accepted only when no saved schedule uses it", () => {
+    const diff = diffCalendar([planned("Madrid Open (ATP)")], [existing("Madrid Open")], ["ATP"]);
     expect(diff.possibleRenames).toHaveLength(1);
-    expect(buildBlocking({ issues: [], pageCounts: {}, minEvents: {}, existingCounts: {}, diff })).toEqual([]);
+    const args = { issues: [], pageCounts: {}, minEvents: {}, existingCounts: {}, diff };
+    expect(buildBlocking(args)[0]).toContain("[possible-rename]");
+    expect(buildBlocking({ ...args, accept: ["possible-rename"] })).toEqual([]);
+    const used = diffCalendar([planned("Madrid Open (ATP)")], [existing("Madrid Open", { scheduleCount: 1 })], ["ATP"]);
+    expect(buildBlocking({ ...args, diff: used, accept: ["possible-rename"] })[0]).toContain("resolve by hand");
   });
 });
 
@@ -172,18 +176,24 @@ describe("buildBlocking", () => {
     });
     expect(out).toHaveLength(3);
   });
-  it("does not block on team events, season finals, a missing country code or an out-of-season event", () => {
+  it("does not block on team events or season finals", () => {
     expect(
       buildBlocking({
         ...base,
         issues: [
           { kind: "team-event", tour: "ATP", text: "Davis Cup" },
           { kind: "season-finals", tour: "ATP", text: "ATP Finals" },
-          { kind: "no-country-code", tour: "ATP", text: "x" },
-          { kind: "out-of-season", tour: "ATP", text: "y" },
         ],
       }),
     ).toEqual([]);
+  });
+  it("blocks an event left out as out-of-season and one with no country code, unless accepted", () => {
+    const issues = [
+      { kind: "out-of-season" as const, tour: "ATP", text: "Late Dec Open" },
+      { kind: "no-country-code" as const, tour: "ATP", text: "Nassau Open" },
+    ];
+    expect(buildBlocking({ ...base, issues })).toHaveLength(2);
+    expect(buildBlocking({ ...base, issues, accept: ["out-of-season", "no-country-code"] })).toEqual([]);
   });
   it("blocks when the page has too few events", () => {
     expect(buildBlocking({ ...base, pageCounts: { ATP: 12 } })[0]).toContain("only 12 events");

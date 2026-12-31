@@ -49,6 +49,7 @@ export type IssueKind =
   | "no-category"
   | "no-country-code"
   | "out-of-season"
+  | "possible-rename"
   | "page-error";
 
 export interface CalendarIssue {
@@ -118,6 +119,21 @@ function clean(s: string): string {
   return stripLinks(s).replace(/'''?/g, "").replace(/\s+/g, " ").trim();
 }
 
+// True when the text is only HTML-style attributes (rowspan="2" style="..."), or
+// empty. A token loop, not one big regex, so hostile text cannot cause backtracking.
+function isAttrList(s: string): boolean {
+  const text = s.trimEnd();
+  if (text.trim() === "") return true;
+  const token = /\s*[\w-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/y;
+  let at = 0;
+  while (at < text.length) {
+    token.lastIndex = at;
+    if (!token.exec(text)) return false;
+    at = token.lastIndex;
+  }
+  return true;
+}
+
 // Splits "attrs | content" at the first pipe that is outside [[ ]].
 function splitAttrs(raw: string): string {
   let depth = 0;
@@ -130,9 +146,7 @@ function splitAttrs(raw: string): string {
       i++;
     } else if (raw[i] === "|" && depth === 0) {
       const before = raw.slice(0, i);
-      if (before.trim() === "" || /^\s*([\w-]+\s*=\s*("[^"]*"|'[^']*'|\S+)\s*)+$/.test(before)) {
-        return raw.slice(i + 1);
-      }
+      if (isAttrList(before)) return raw.slice(i + 1);
       return raw;
     }
   }

@@ -50,6 +50,16 @@ export const COUNTRY_CODES: Record<string, string> = {
   Ukraine: "UA", Bahrain: "BH", Cyprus: "CY", Estonia: "EE", Jamaica: "JM",
   "Dominican Republic": "DO", Paraguay: "PY", Bolivia: "BO", Guatemala: "GT",
   Kenya: "KE", Rwanda: "RW", Angola: "AO", Algeria: "DZ", Nigeria: "NG",
+  Ireland: "IE", "Costa Rica": "CR", "Saudi Arabia": "SA", Georgia: "GE",
+  "Bosnia and Herzegovina": "BA", Kuwait: "KW", Oman: "OM", Belarus: "BY",
+  Lebanon: "LB", Moldova: "MD", Iceland: "IS", Malta: "MT", Montenegro: "ME",
+  "North Macedonia": "MK", Albania: "AL", Armenia: "AM", Azerbaijan: "AZ",
+  Pakistan: "PK", "Sri Lanka": "LK", Venezuela: "VE", Panama: "PA",
+  "Puerto Rico": "PR", Barbados: "BB", "Trinidad and Tobago": "TT", Cuba: "CU",
+  "El Salvador": "SV", Honduras: "HN", Nicaragua: "NI", Ghana: "GH", Senegal: "SN",
+  Zimbabwe: "ZW", Zambia: "ZM", Uganda: "UG", Cameroon: "CM", "Ivory Coast": "CI",
+  Mauritius: "MU", Namibia: "NA", Botswana: "BW", Tanzania: "TZ", Ethiopia: "ET",
+  Jordan: "JO", Cambodia: "KH", Mongolia: "MN", Macau: "MO", Kyrgyzstan: "KG",
 };
 
 export function canonicalCountry(name: string): string {

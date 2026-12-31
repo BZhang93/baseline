@@ -211,6 +211,14 @@ ${rows}
     expect(issues.some((i) => i.text.includes("Event not recognised"))).toBe(true);
   });
 
+  it("parses hostile attribute-like text quickly (no regex backtracking)", () => {
+    const evil = "a=b ".repeat(20000) + "#";
+    const wt = table(`| rowspan="1" |4 Jan\n${event("Alpha Open", "ATP 250")}\n|-\n| ${evil}|text`);
+    const t0 = Date.now();
+    parseCalendarPage(wt, ATP_PAGE, 2027);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
   it("reports a page with no Schedule section", () => {
     const { events, issues } = parseCalendarPage("Nothing here", ATP_PAGE, 2027);
     expect(events).toHaveLength(0);

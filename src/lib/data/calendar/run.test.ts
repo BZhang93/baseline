@@ -226,6 +226,58 @@ describe("page health applies to every fetched page", () => {
   });
 });
 
+describe("failures that must not crash or mislead", () => {
+  it("a network failure while looking up coordinates leaves the cities flagged as missing", async () => {
+    const f = fakeFetch();
+    const dropped: FetchFn = async (url, init) => {
+      if (new URL(url).searchParams.get("action") === "query") throw new Error("network down");
+      return f(url, init);
+    };
+    const { report } = await planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small }, deps({ fetchFn: dropped }));
+    expect(report.assumptions.geoMissing.length).toBeGreaterThan(0);
+    expect(report.diff.added.length).toBeGreaterThan(0);
+  });
+
+  it("a failure saving the raw page stops the run with its own message, not a page-error", async () => {
+    const d = deps();
+    d.saveSnapshot = () => {
+      throw new Error("EACCES");
+    };
+    await expect(planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small }, d)).rejects.toThrow(
+      "Could not save the raw page 2027_ATP_Tour: EACCES",
+    );
+  });
+
+  it("a missing points/prize table only blocks when an event of that tier would be written", async () => {
+    // Everything for WTA is already stored, so nothing needs a WTA table.
+    const first = await planCalendarImport({ season: 2027, tours: ["wta"], minEvents: small }, deps());
+    const stored: ExistingEvent[] = first.writes.tournaments.map((t) => ({
+      id: t.name, name: t.name, tour: t.tour, tier: t.tier, city: t.city, country: t.country,
+      countryCode: t.countryCode ?? null, lat: t.lat ?? null, long: t.long ?? null, surface: t.surface,
+      startDate: t.startDate, endDate: t.endDate, drawSize: t.drawSize, entryDeadline: null, scheduleCount: 0,
+    }));
+    const noWta = { ...deps({ existing: stored }), db: { ...deps({ existing: stored }).db, categories: async () => categories2026.filter((c) => c.tour !== Tour.WTA) } };
+    const r = await planCalendarImport({ season: 2027, tours: ["wta"], minEvents: small }, noWta);
+    expect(r.report.blocking.join(" ")).not.toContain("points/prize");
+    // ...but a new WTA event with no table does block.
+    const empty = { ...deps(), db: { ...deps().db, categories: async () => categories2026.filter((c) => c.tour !== Tour.WTA) } };
+    const r2 = await planCalendarImport({ season: 2027, tours: ["wta"], minEvents: small }, empty);
+    expect(r2.report.blocking.join(" ")).toContain("[no-category]");
+  });
+
+  it("blocks when a stored event would be duplicated by a name that gains a suffix", async () => {
+    const first = await planCalendarImport({ season: 2027, tours: ["atp", "wta"], minEvents: small }, deps());
+    const t = first.writes.tournaments.find((x) => x.name === "Brisbane International (ATP)")!;
+    const stored: ExistingEvent[] = [{
+      id: "1", name: "Brisbane International", tour: t.tour, tier: t.tier, city: t.city, country: t.country,
+      countryCode: null, lat: null, long: null, surface: t.surface, startDate: t.startDate, endDate: t.endDate,
+      drawSize: t.drawSize, entryDeadline: null, scheduleCount: 0,
+    }];
+    const r = await planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small }, deps({ existing: stored }));
+    expect(r.report.blocking.join(" ")).toContain("[possible-rename]");
+  });
+});
+
 describe("fetchWikitext / geocodeTitles", () => {
   it("returns the text and revision id", async () => {
     const s = await fetchWikitext("2027_ATP_Tour", fakeFetch());

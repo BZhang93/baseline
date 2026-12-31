@@ -157,8 +157,7 @@ export interface CalendarReport {
 
 // Issue kinds that stop a write, because each means an event may be missing or
 // wrong. They can be accepted one kind at a time with --accept after a person has
-// read them. Team events, season finals, a missing country code and an event
-// outside the season are reported but do not block.
+// read them. Team events and season finals are reported but do not block.
 export const BLOCKING_KINDS = [
   "duplicate",
   "no-category",
@@ -168,6 +167,11 @@ export const BLOCKING_KINDS = [
   "no-surface",
   "no-location",
   "unparsed-row",
+  // A real event left out, or written without a country code, is worse than a stop.
+  "out-of-season",
+  "no-country-code",
+  // Any possible rename: writing it would leave the old row beside the new one.
+  "possible-rename",
 ] as const;
 
 export function buildBlocking(args: {
@@ -202,9 +206,12 @@ export function buildBlocking(args: {
     );
   }
   for (const rn of args.diff?.possibleRenames ?? []) {
-    if (rn.from.scheduleCount > 0) {
+    const inSchedules = rn.from.scheduleCount > 0;
+    // An event in a saved schedule can never be accepted away; resolve it by hand.
+    if (inSchedules || !accepted.has("possible-rename")) {
       out.push(
-        `Possible rename or date move: "${rn.from.name}" (in ${rn.from.scheduleCount} saved schedule(s)) vs "${rn.to.input.name}". Resolve by hand before writing`,
+        `[possible-rename] "${rn.from.name}"${inSchedules ? ` (in ${rn.from.scheduleCount} saved schedule(s))` : ""} vs "${rn.to.input.name}": ` +
+          (inSchedules ? "resolve by hand before writing" : "writing both would leave a duplicate; resolve by hand or accept with --accept possible-rename"),
       );
     }
   }

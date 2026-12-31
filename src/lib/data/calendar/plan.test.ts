@@ -147,6 +147,15 @@ describe("planTournaments: draw size", () => {
   });
 });
 
+describe("country codes", () => {
+  it("knows countries that host tour events", () => {
+    const geo = makeGeoLookup([]);
+    for (const [country, code] of [["Ireland", "IE"], ["Saudi Arabia", "SA"], ["Costa Rica", "CR"], ["Bosnia and Herzegovina", "BA"]]) {
+      expect(geo.countryCode(country)).toBe(code);
+    }
+  });
+});
+
 describe("buildCategories", () => {
   const row = (season: number, tier = "ATP_250", w = 250) => ({
     tour: Tour.ATP,

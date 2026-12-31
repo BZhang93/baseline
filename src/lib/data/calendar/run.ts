@@ -74,17 +74,27 @@ export async function planCalendarImport(
   // shared by both tours is always disambiguated the same way.
   for (const config of Object.values(CALENDAR_PAGES)) {
     minEvents[config.tour] = config.minEvents;
+    let snap: PageSnapshot;
+    let parsed: ReturnType<typeof parseCalendarPage>;
     try {
-      const snap = await fetchWikitext(config.page(opts.season), deps.fetchFn);
-      await deps.saveSnapshot?.(snap);
-      revisions.push({ title: snap.title, revid: snap.revid });
-      const parsed = parseCalendarPage(snap.wikitext, config, opts.season);
-      raw.push(...parsed.events);
-      issues.push(...parsed.issues);
-      pageCounts[config.tour] = parsed.events.length;
+      snap = await fetchWikitext(config.page(opts.season), deps.fetchFn);
+      parsed = parseCalendarPage(snap.wikitext, config, opts.season);
     } catch (err) {
       issues.push({ kind: "page-error", tour: config.tour, text: err instanceof Error ? err.message : String(err) });
+      continue;
     }
+    // Keeping the raw page is what makes a run reproducible. A failure here is a
+    // local problem (permissions, disk), not a page that failed to load, so it
+    // stops the run with its own message instead of masquerading as a page error.
+    try {
+      await deps.saveSnapshot?.(snap);
+    } catch (err) {
+      throw new Error(`Could not save the raw page ${snap.title}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    revisions.push({ title: snap.title, revid: snap.revid });
+    raw.push(...parsed.events);
+    issues.push(...parsed.issues);
+    pageCounts[config.tour] = parsed.events.length;
   }
 
   const [existing, prior, geoRows, categoryRows] = await Promise.all([
@@ -111,22 +121,22 @@ export async function planCalendarImport(
   for (const e of existing) existingCounts[e.tour] = (existingCounts[e.tour] ?? 0) + 1;
 
   const diff = diffCalendar(planned, existing, wanted);
+
+  // What a write sends: new events and changed ones (blank source values never
+  // erase stored ones), plus the points/prize tables for the tiers they use. Only
+  // those tiers need a table, so an unchanged event can never block on one.
+  const existingByKey = new Map(existing.map((e) => [`${e.tour}|${normalizeKey(e.name)}`, e]));
+  const toWrite = [...diff.added, ...diff.changed.map((c) => c.planned)];
   const cats = buildCategories(
-    planned.map((p) => ({ tour: p.input.tour, tier: p.input.tier })),
+    toWrite.map((p) => ({ tour: p.input.tour, tier: p.input.tier })),
     opts.season,
     categoryRows.map((c) => ({ ...c, source: c.source ?? undefined })),
   );
   issues.push(...cats.issues);
-
-  // What a write sends: new events and changed ones (blank source values never
-  // erase stored ones), plus the points/prize tables for the tiers they use.
-  const existingByKey = new Map(existing.map((e) => [`${e.tour}|${normalizeKey(e.name)}`, e]));
-  const toWrite = [...diff.added, ...diff.changed.map((c) => c.planned)];
   const tournaments = toWrite.map((p) =>
     mergeForWrite(p, existingByKey.get(`${p.input.tour}|${normalizeKey(p.input.name)}`) ?? null),
   );
-  const usedTiers = new Set(toWrite.map((p) => `${p.input.tour}:${p.input.tier}`));
-  const categories = cats.categories.filter((c) => usedTiers.has(`${c.tour}:${c.tier}`));
+  const categories = cats.categories;
 
   // The dry run applies the same validator a write uses, so a failure shows up now.
   const validation = validateLoadedData({ categories, tournaments, rankings: [] }, { expectedSeason: opts.season });
