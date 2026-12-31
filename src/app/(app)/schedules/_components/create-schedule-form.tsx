@@ -370,7 +370,8 @@ export function CreateScheduleForm({
         surface: c.surface,
         expectedPoints: v.expectedPoints,
         expectedPrize: v.expectedPrize,
-        reach: c.acceptance,
+        // The same status the badge shows, so the explanation never contradicts it.
+        reach: c.gap.status,
       });
     }
     if (picks.length === 0) return;

@@ -202,6 +202,6 @@ describe("pickerGap (one answer on every screen)", () => {
   it("is unknown without a cutoff estimate or without a ranking", () => {
     const t = { tour: Tour.ATP, cutoff: null };
     expect(pickerGap(t, null, noPoints, player).status).toBe("unknown");
-    expect(pickerGap(t, 200, noPoints, { ranking: null as unknown as number, rankingTour: Tour.ATP }).status).toBe("unknown");
+    expect(pickerGap(t, 200, noPoints, { ranking: null, rankingTour: Tour.ATP }).status).toBe("unknown");
   });
 });
