@@ -38,13 +38,17 @@ export interface CalendarDiff {
   unchanged: PlannedEvent[];
   /// In the database for this season and tour but not on the page. Never deleted.
   missingFromSource: ExistingEvent[];
-  /// An added and a missing event that share a city and start date.
+  /// An added and a missing event on the same tour in the same city within two weeks.
   possibleRenames: { from: ExistingEvent; to: PlannedEvent }[];
+  /// A planned name already stored under a different tour (the database key is
+  /// name + season, so writing it would overwrite the other tour's event).
+  nameConflicts: { planned: PlannedEvent; existing: ExistingEvent }[];
 }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
-function compare(planned: TournamentInput, existing: ExistingEvent): FieldChange[] {
+function compare(p: PlannedEvent, existing: ExistingEvent): FieldChange[] {
+  const planned = p.input;
   const out: FieldChange[] = [];
   const add = (field: string, from: unknown, to: unknown) => {
     if (String(from) !== String(to)) out.push({ field, from: String(from), to: String(to) });
@@ -56,7 +60,8 @@ function compare(planned: TournamentInput, existing: ExistingEvent): FieldChange
   add("surface", existing.surface, planned.surface);
   add("startDate", iso(existing.startDate), iso(planned.startDate));
   add("endDate", iso(existing.endDate), iso(planned.endDate));
-  add("drawSize", existing.drawSize, planned.drawSize);
+  // A draw size we had to guess (not on the page) never counts as a change.
+  if (p.drawSource === "page") add("drawSize", existing.drawSize, planned.drawSize);
   return out;
 }
 
@@ -65,44 +70,68 @@ export function diffCalendar(
   existing: ExistingEvent[],
   tours: string[],
 ): CalendarDiff {
+  const keyOf = (tour: string, name: string) => `${tour}|${normalizeKey(name)}`;
+  const byKey = new Map(existing.map((e) => [keyOf(e.tour, e.name), e]));
   const byName = new Map(existing.map((e) => [normalizeKey(e.name), e]));
   const matched = new Set<string>();
-  const diff: CalendarDiff = { added: [], changed: [], unchanged: [], missingFromSource: [], possibleRenames: [] };
+  const diff: CalendarDiff = {
+    added: [],
+    changed: [],
+    unchanged: [],
+    missingFromSource: [],
+    possibleRenames: [],
+    nameConflicts: [],
+  };
 
   for (const p of planned) {
-    const key = normalizeKey(p.input.name);
-    const ex = byName.get(key);
+    const key = keyOf(p.input.tour, p.input.name);
+    const ex = byKey.get(key);
     if (!ex) {
+      const other = byName.get(normalizeKey(p.input.name));
+      if (other) {
+        diff.nameConflicts.push({ planned: p, existing: other });
+        continue;
+      }
       diff.added.push(p);
       continue;
     }
     matched.add(key);
-    const changes = compare(p.input, ex);
+    const changes = compare(p, ex);
     if (changes.length > 0) diff.changed.push({ planned: p, existing: ex, changes });
     else diff.unchanged.push(p);
   }
   diff.missingFromSource = existing.filter(
-    (e) => tours.includes(e.tour) && !matched.has(normalizeKey(e.name)),
+    (e) => tours.includes(e.tour) && !matched.has(keyOf(e.tour, e.name)),
   );
+  const DAY = 86400000;
   for (const gone of diff.missingFromSource) {
     const to = diff.added.find(
-      (a) => normalizeKey(a.input.city) === normalizeKey(gone.city) && iso(a.input.startDate) === iso(gone.startDate),
+      (a) =>
+        a.input.tour === gone.tour &&
+        normalizeKey(a.input.city) === normalizeKey(gone.city) &&
+        Math.abs(a.input.startDate.getTime() - gone.startDate.getTime()) <= 14 * DAY,
     );
     if (to) diff.possibleRenames.push({ from: gone, to });
   }
   return diff;
 }
 
-// What the loader should receive for a changed event: the source's values, but a
-// value the source leaves blank never erases one we already have.
+// What the loader should receive for a changed event. The loader upserts on the
+// exact name, so a match found by a looser key must write under the STORED name or
+// it would create a duplicate. A value the source leaves blank never erases a stored
+// one, a guessed draw size never replaces a stored one, and a stored city's
+// coordinates are only reused while the city is unchanged.
 export function mergeForWrite(p: PlannedEvent, existing: ExistingEvent | null): TournamentInput {
   const i = p.input;
   if (!existing) return i;
+  const sameCity = normalizeKey(existing.city) === normalizeKey(i.city);
   return {
     ...i,
-    countryCode: i.countryCode ?? existing.countryCode ?? undefined,
-    lat: i.lat ?? existing.lat ?? undefined,
-    long: i.long ?? existing.long ?? undefined,
+    name: existing.name,
+    countryCode: i.countryCode ?? (sameCity ? existing.countryCode ?? undefined : undefined),
+    lat: i.lat ?? (sameCity ? existing.lat ?? undefined : undefined),
+    long: i.long ?? (sameCity ? existing.long ?? undefined : undefined),
+    drawSize: p.drawSource === "page" ? i.drawSize : existing.drawSize,
     entryDeadline: i.entryDeadline ?? existing.entryDeadline ?? undefined,
   };
 }
@@ -120,25 +149,85 @@ export interface CalendarReport {
   blocking: string[];
   /// Per-tour page event counts, for the sanity check.
   pageCounts: Record<string, number>;
+  /// Same-tour date overlaps involving a Slam or a 1000, for a person to check.
+  overlaps: string[];
 }
+
+// Issue kinds that stop a write, because each means an event may be missing or
+// wrong. They can be accepted one kind at a time with --accept after a person has
+// read them. Team events, season finals, a missing country code and an event
+// outside the season are reported but do not block.
+export const BLOCKING_KINDS = [
+  "duplicate",
+  "no-category",
+  "page-error",
+  "unknown-tier",
+  "no-date",
+  "no-surface",
+  "no-location",
+  "unparsed-row",
+] as const;
 
 export function buildBlocking(args: {
   issues: CalendarIssue[];
   pageCounts: Record<string, number>;
   minEvents: Record<string, number>;
   existingCounts: Record<string, number>;
+  /// Issue kinds a person has explicitly accepted.
+  accept?: string[];
+  diff?: CalendarDiff;
+  /// Errors from the same validator the write uses.
+  validationErrors?: string[];
 }): string[] {
   const out: string[] = [];
+  const accepted = new Set(args.accept ?? []);
   for (const i of args.issues) {
-    if (i.kind === "duplicate" || i.kind === "no-category" || i.kind === "page-error") {
-      out.push(`${i.tour}: ${i.text}`);
+    if ((BLOCKING_KINDS as readonly string[]).includes(i.kind) && !accepted.has(i.kind)) {
+      out.push(`${i.tour} [${i.kind}]: ${i.text}`);
     }
   }
+  // Every fetched page is checked, not only the requested tours: a page that loads
+  // but parses to nothing would silently change how shared names are labeled.
   for (const [tour, n] of Object.entries(args.pageCounts)) {
     const min = args.minEvents[tour] ?? 0;
     if (n < min) out.push(`${tour}: only ${n} events parsed (expected at least ${min}); the page may have changed`);
     const had = args.existingCounts[tour] ?? 0;
     if (had > 0 && n < had * 0.7) out.push(`${tour}: ${n} events on the page vs ${had} already imported (a drop of more than 30%)`);
+  }
+  for (const c of args.diff?.nameConflicts ?? []) {
+    out.push(
+      `"${c.planned.input.name}" is already stored as a ${c.existing.tour} event; names must be unique per season, so it was not matched`,
+    );
+  }
+  for (const rn of args.diff?.possibleRenames ?? []) {
+    if (rn.from.scheduleCount > 0) {
+      out.push(
+        `Possible rename or date move: "${rn.from.name}" (in ${rn.from.scheduleCount} saved schedule(s)) vs "${rn.to.input.name}". Resolve by hand before writing`,
+      );
+    }
+  }
+  for (const e of args.validationErrors ?? []) out.push(`Validation: ${e}`);
+  return out;
+}
+
+// Pairs of events on the same tour whose dates overlap. A two-week event listed
+// beside the next week's event looks like this; the page gives weeks only, so a
+// person should check these against the official calendar.
+export function findOverlaps(planned: PlannedEvent[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < planned.length; i++) {
+    for (let j = i + 1; j < planned.length; j++) {
+      const a = planned[i].input;
+      const b = planned[j].input;
+      if (a.tour !== b.tour) continue;
+      if (a.startDate <= b.endDate && b.startDate <= a.endDate) {
+        if (a.tier === "GRAND_SLAM" || b.tier === "GRAND_SLAM" || a.tier.endsWith("_1000") || b.tier.endsWith("_1000")) {
+          out.push(
+            `${a.tour}: ${a.name} (${iso(a.startDate)}..${iso(a.endDate)}) overlaps ${b.name} (${iso(b.startDate)}..${iso(b.endDate)})`,
+          );
+        }
+      }
+    }
   }
   return out;
 }
@@ -204,6 +293,17 @@ export function formatReport(r: CalendarReport, mode: "dry-run" | "write"): stri
     L.push("");
     L.push("POSSIBLE RENAMES (same city and start date):");
     for (const x of d.possibleRenames) L.push(`  ${x.from.name}  ->  ${x.to.input.name}`);
+  }
+
+  if (d.nameConflicts.length) {
+    L.push("");
+    L.push("NAME ALREADY STORED UNDER ANOTHER TOUR (not matched, blocks a write):");
+    for (const c of d.nameConflicts) L.push(`  ${c.planned.input.name} (${c.planned.input.tour}) vs stored ${c.existing.name} (${c.existing.tour})`);
+  }
+  if (r.overlaps.length) {
+    L.push("");
+    L.push("OVERLAPPING DATES (the page lists weeks only; check against the official calendar):");
+    for (const o of r.overlaps) L.push(`  ${o}`);
   }
 
   L.push("");

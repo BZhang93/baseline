@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Surface, Tour } from "../../../generated/prisma/client";
 import type { PlannedEvent } from "./plan";
-import { buildBlocking, diffCalendar, formatReport, mergeForWrite, type ExistingEvent } from "./report";
+import { BLOCKING_KINDS, buildBlocking, diffCalendar, findOverlaps, formatReport, mergeForWrite, type ExistingEvent } from "./report";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 function planned(name: string, over: Partial<PlannedEvent["input"]> = {}): PlannedEvent {
@@ -88,6 +88,61 @@ describe("diffCalendar", () => {
   });
 });
 
+describe("diffCalendar: keys and safety", () => {
+  it("matches on tour AND name: a stored Challenger of the same name is not an ATP change", () => {
+    const diff = diffCalendar([planned("Montpellier Open")], [existing("Montpellier Open", { tour: "CHALLENGER", tier: "CHALLENGER_125" })], ["ATP"]);
+    expect(diff.changed).toHaveLength(0);
+    expect(diff.added).toHaveLength(0);
+    expect(diff.nameConflicts).toHaveLength(1);
+    expect(buildBlocking({ issues: [], pageCounts: {}, minEvents: {}, existingCounts: {}, diff })[0]).toContain("already stored as a CHALLENGER");
+  });
+
+  it("a guessed draw size is not a change", () => {
+    const p = { ...planned("A Open", { drawSize: 32 }), drawSource: "tier-default" as const };
+    const diff = diffCalendar([p], [existing("A Open", { drawSize: 48 })], ["ATP"]);
+    expect(diff.changed).toHaveLength(0);
+    expect(diff.unchanged).toHaveLength(1);
+  });
+
+  it("a draw size from the page IS a change", () => {
+    const diff = diffCalendar([planned("A Open", { drawSize: 32 })], [existing("A Open", { drawSize: 48 })], ["ATP"]);
+    expect(diff.changed[0].changes).toEqual([{ field: "drawSize", from: "48", to: "32" }]);
+  });
+
+  it("treats a date move or suffix change as a possible rename, and blocks it when the event is in a saved schedule", () => {
+    const diff = diffCalendar(
+      [planned("X Challenger (Jan 11)", { startDate: d("2027-02-22"), endDate: d("2027-02-28") })],
+      [existing("X Challenger (Feb 15)", { startDate: d("2027-02-15"), endDate: d("2027-02-21"), scheduleCount: 2 })],
+      ["ATP"],
+    );
+    expect(diff.possibleRenames).toHaveLength(1);
+    const blocking = buildBlocking({ issues: [], pageCounts: {}, minEvents: {}, existingCounts: {}, diff });
+    expect(blocking[0]).toContain("2 saved schedule");
+  });
+
+  it("does not block a possible rename that no saved schedule uses", () => {
+    const diff = diffCalendar([planned("New Name")], [existing("Old Name")], ["ATP"]);
+    expect(diff.possibleRenames).toHaveLength(1);
+    expect(buildBlocking({ issues: [], pageCounts: {}, minEvents: {}, existingCounts: {}, diff })).toEqual([]);
+  });
+});
+
+describe("mergeForWrite: stored names, guesses and cities", () => {
+  it("writes under the stored name so the loader updates the row instead of creating a duplicate", () => {
+    const merged = mergeForWrite(planned("Auckland Open (ATP)"), existing("auckland open (atp)"));
+    expect(merged.name).toBe("auckland open (atp)");
+  });
+  it("keeps a stored draw size when the page left it blank", () => {
+    const p = { ...planned("A Open", { drawSize: 28 }), drawSource: "tier-default" as const };
+    expect(mergeForWrite(p, existing("A Open", { drawSize: 48 })).drawSize).toBe(48);
+  });
+  it("does not reuse the old city's coordinates when the city changed", () => {
+    const moved = planned("A Open", { city: "Toronto", lat: undefined, long: undefined, countryCode: undefined });
+    const merged = mergeForWrite(moved, existing("A Open", { city: "Montreal", lat: 45.5, long: -73.6, countryCode: "CA" }));
+    expect([merged.lat, merged.long]).toEqual([undefined, undefined]);
+  });
+});
+
 describe("mergeForWrite", () => {
   it("never erases a stored value when the source has none", () => {
     const blank = planned("A Open", { lat: undefined, long: undefined, countryCode: undefined });
@@ -117,9 +172,17 @@ describe("buildBlocking", () => {
     });
     expect(out).toHaveLength(3);
   });
-  it("does not block on team events, finals or unknown tiers", () => {
+  it("does not block on team events, season finals, a missing country code or an out-of-season event", () => {
     expect(
-      buildBlocking({ ...base, issues: [{ kind: "team-event", tour: "ATP", text: "Davis Cup" }, { kind: "unknown-tier", tour: "ATP", text: "q" }] }),
+      buildBlocking({
+        ...base,
+        issues: [
+          { kind: "team-event", tour: "ATP", text: "Davis Cup" },
+          { kind: "season-finals", tour: "ATP", text: "ATP Finals" },
+          { kind: "no-country-code", tour: "ATP", text: "x" },
+          { kind: "out-of-season", tour: "ATP", text: "y" },
+        ],
+      }),
     ).toEqual([]);
   });
   it("blocks when the page has too few events", () => {
@@ -138,7 +201,8 @@ describe("formatReport", () => {
         season: 2027,
         tours: ["ATP"],
         revisions: [{ title: "2027_ATP_Tour", revid: 123 }],
-        diff: { added: [p], changed: [], unchanged: [], missingFromSource: [], possibleRenames: [] },
+        diff: { added: [p], changed: [], unchanged: [], missingFromSource: [], possibleRenames: [], nameConflicts: [] },
+        overlaps: [],
         issues: [{ kind: "team-event", tour: "ATP", text: "Davis Cup Finals" }],
         carriedForwardCategories: ["ATP ATP_250"],
         coverage: { ATP: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
@@ -154,5 +218,42 @@ describe("formatReport", () => {
     expect(text).toContain("1 to add");
     expect(text).toContain("[team-event] ATP: Davis Cup Finals");
     expect(text).toContain("carried forward");
+  });
+});
+
+describe("buildBlocking: flagged rows", () => {
+  const base = { pageCounts: { ATP: 58 }, minEvents: { ATP: 40 }, existingCounts: {} };
+  it("blocks on every kind that can mean a missing or wrong event", () => {
+    for (const kind of BLOCKING_KINDS) {
+      if (kind === "page-error") continue;
+      expect(buildBlocking({ ...base, issues: [{ kind, tour: "ATP", text: "x" }] })).toHaveLength(1);
+    }
+  });
+  it("lets a person accept one kind explicitly", () => {
+    const issues = [{ kind: "unknown-tier" as const, tour: "ATP", text: "x" }];
+    expect(buildBlocking({ ...base, issues, accept: ["unknown-tier"] })).toEqual([]);
+  });
+  it("checks a page for a tour that was not requested", () => {
+    expect(buildBlocking({ ...base, issues: [], pageCounts: { ATP: 58, WTA: 0 }, minEvents: { ATP: 40, WTA: 35 } })[0]).toContain("WTA: only 0 events");
+  });
+  it("includes validator errors", () => {
+    expect(buildBlocking({ ...base, issues: [], validationErrors: ["tournament X: bad"] })).toEqual(["Validation: tournament X: bad"]);
+  });
+});
+
+describe("findOverlaps", () => {
+  it("lists a Slam or 1000 that overlaps another event on the same tour", () => {
+    const a = planned("Canadian Open", { tier: "ATP_1000", startDate: d("2027-08-02"), endDate: d("2027-08-15") });
+    const b = planned("Cincinnati Open", { tier: "ATP_1000", startDate: d("2027-08-09"), endDate: d("2027-08-22") });
+    const c = planned("Other 250", { startDate: d("2027-08-09"), endDate: d("2027-08-15") });
+    const out = findOverlaps([a, b, c]);
+    expect(out).toHaveLength(3);
+    expect(out[0]).toContain("Canadian Open");
+  });
+  it("ignores overlaps between 250s and across tours", () => {
+    const a = planned("A 250");
+    const b = planned("B 250");
+    const w = planned("W 1000", { tour: Tour.WTA, tier: "WTA_1000" });
+    expect(findOverlaps([a, b, w])).toEqual([]);
   });
 });

@@ -5,7 +5,14 @@ import { Tour } from "../../../generated/prisma/client";
 import type { FetchFn, PageSnapshot } from "./fetch";
 import { fetchWikitext } from "./fetch";
 import { geocodeTitles } from "./geocode";
-import { calendarSource, planCalendarImport, type CalendarDeps, type CategoryRow } from "./run";
+import {
+  calendarSource,
+  checkReviewedRevisions,
+  parseRevisions,
+  planCalendarImport,
+  type CalendarDeps,
+  type CategoryRow,
+} from "./run";
 import type { ExistingEvent } from "./report";
 import { validateLoadedData } from "../validate";
 
@@ -166,6 +173,56 @@ describe("planCalendarImport", () => {
     const v = validateLoadedData(data, { expectedSeason: 2027 });
     expect(v.errors).toEqual([]);
     expect(calendarSource("t", writes).name).toBe("t");
+  });
+});
+
+describe("reviewed revisions", () => {
+  const actual = [{ title: "2027_ATP_Tour", revid: 111 }, { title: "2027_WTA_Tour", revid: 222 }];
+  it("accepts exactly the reviewed revisions", () => {
+    expect(checkReviewedRevisions(actual, { "2027_ATP_Tour": 111, "2027_WTA_Tour": 222 })).toEqual([]);
+  });
+  it("refuses a page edited since the dry run", () => {
+    const p = checkReviewedRevisions(actual, { "2027_ATP_Tour": 111, "2027_WTA_Tour": 221 });
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain("changed since the dry run");
+  });
+  it("refuses when no revision was given", () => {
+    expect(checkReviewedRevisions(actual, {})).toHaveLength(2);
+  });
+  it("parses the --revisions argument and rejects garbage", () => {
+    expect(parseRevisions("A=1,B=2")).toEqual({ A: 1, B: 2 });
+    expect(() => parseRevisions("A:1")).toThrow("cannot read");
+  });
+});
+
+describe("page health applies to every fetched page", () => {
+  it("blocks an ATP-only run when the WTA page loads but parses to nothing", async () => {
+    const f = fakeFetch();
+    const broken: FetchFn = async (url, init) => {
+      const u = new URL(url);
+      if (u.searchParams.get("action") === "parse" && u.searchParams.get("page") === "2027_WTA_Tour") {
+        return { ok: true, status: 200, json: async () => ({ parse: { revid: 5, wikitext: "== Schedule ==\nnothing here" } }) };
+      }
+      return f(url, init);
+    };
+    const { report } = await planCalendarImport({ season: 2027, tours: ["atp"], minEvents: { ATP: 1, WTA: 35 } }, deps({ fetchFn: broken }));
+    expect(report.blocking.join(" ")).toContain("WTA: only 0 events");
+  });
+
+  it("blocks a write when a flagged row could be a missing event, unless accepted", async () => {
+    const bad = PAGES["2027_ATP_Tour"].replaceAll("ATP 250<br", "ATP 125<br");
+    const f = fakeFetch();
+    const patched: FetchFn = async (url, init) => {
+      const u = new URL(url);
+      if (u.searchParams.get("action") === "parse" && u.searchParams.get("page") === "2027_ATP_Tour") {
+        return { ok: true, status: 200, json: async () => ({ parse: { revid: 9, wikitext: bad } }) };
+      }
+      return f(url, init);
+    };
+    const run = (accept?: string[]) =>
+      planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small, accept }, deps({ fetchFn: patched }));
+    expect((await run()).report.blocking.join(" ")).toContain("[unknown-tier]");
+    expect((await run(["unknown-tier"])).report.blocking.join(" ")).not.toContain("[unknown-tier]");
   });
 });
 

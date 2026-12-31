@@ -134,6 +134,55 @@ ${rows}
     expect(events[0].cityTitles).toEqual(["Indian Wells, California"]);
   });
 
+  it("reads cells joined on one line with '||' (the 2025/2026 page layout)", () => {
+    const wt = table(`| rowspan="2" |19 Jan || style="background:#FFFFFF;" |[[Eta Open]]<br/>\n[[Doha]], Qatar<br/>\nATP 250<br/>\nHard –  – 32S || || ||`);
+    const { events, issues } = parseCalendarPage(wt, ATP_PAGE, 2027);
+    expect(events.map((e) => [e.displayName, iso(e.startDate)])).toEqual([["Eta Open", "2027-01-19"]]);
+    expect(issues).toEqual([]);
+  });
+
+  it("never reuses the previous week when a week cell cannot be read", () => {
+    const wt = table(
+      `| rowspan="1" |4 Jan\n${event("Alpha Open", "ATP 250")}\n|-\n| rowspan="1" |Jan 11 (TBC)\n${event("Beta Open", "ATP 250")}`,
+    );
+    const { events, issues } = parseCalendarPage(wt, ATP_PAGE, 2027);
+    expect(events.map((e) => e.displayName)).toEqual(["Alpha Open"]);
+    expect(issues.some((i) => i.kind === "unparsed-row" && i.text.includes("Week cell not understood"))).toBe(true);
+    expect(issues.some((i) => i.kind === "no-date" && i.text === "Beta Open")).toBe(true);
+  });
+
+  it("accepts 'ATP 1000' as well as 'ATP Masters 1000'", () => {
+    const wt = table(`| |4 Jan\n${event("Masters One", "ATP 1000")}`);
+    expect(parseCalendarPage(wt, ATP_PAGE, 2027).events[0].tier).toBe("ATP_1000");
+  });
+
+  it("flags a heading that is not a plain month instead of dropping its table", () => {
+    const wt = `== Schedule ==\n=== April–May ===\n{| class="wikitable"\n|-\n| |4 Apr\n${event("Theta Open", "ATP 250")}\n|}\n== See also ==`;
+    const { events, issues } = parseCalendarPage(wt, ATP_PAGE, 2027);
+    expect(events).toHaveLength(0);
+    expect(issues[0].text).toContain('Unrecognised schedule heading "April–May"');
+  });
+
+  it("treats a 'Team events' section as out of scope without blocking", () => {
+    const wt = `== Schedule ==\n=== Team events ===\n{|\n|-\n|Apr 5\n| [[BJK Cup]]\n|}\n== See also ==`;
+    const { events, issues } = parseCalendarPage(wt, ATP_PAGE, 2027);
+    expect(events).toHaveLength(0);
+    expect(issues).toEqual([{ kind: "team-event", tour: "ATP", text: 'Section "Team events" (not imported)' }]);
+  });
+
+  it("reads every table in a month section", () => {
+    const wt = `== Schedule ==\n=== January ===\n{|\n|-\n| |4 Jan\n${event("One Open", "ATP 250")}\n|}\n{|\n|-\n| |11 Jan\n${event("Two Open", "ATP 250")}\n|}\n== See also ==`;
+    const { events } = parseCalendarPage(wt, ATP_PAGE, 2027);
+    expect(events.map((e) => e.displayName)).toEqual(["One Open", "Two Open"]);
+  });
+
+  it("flags the first cell of a new week when it is not a recognisable event", () => {
+    const wt = table(`| |4 Jan\n| [[Mystery]]<br/>\nSomewhere, Nowhere`);
+    const { events, issues } = parseCalendarPage(wt, ATP_PAGE, 2027);
+    expect(events).toHaveLength(0);
+    expect(issues.some((i) => i.text.includes("Event not recognised"))).toBe(true);
+  });
+
   it("reports a page with no Schedule section", () => {
     const { events, issues } = parseCalendarPage("Nothing here", ATP_PAGE, 2027);
     expect(events).toHaveLength(0);

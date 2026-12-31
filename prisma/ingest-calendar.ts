@@ -5,7 +5,9 @@
 //
 //   pnpm ingest:calendar --season 2027                 # dry run, ATP + WTA
 //   pnpm ingest:calendar --season 2027 --tour wta      # dry run, one tour
-//   pnpm ingest:calendar --season 2027 --write         # apply the reviewed report
+//   pnpm ingest:calendar --season 2027 --write --revisions 2027_ATP_Tour=<id>,2027_WTA_Tour=<id>
+//                                                       # apply exactly the revisions you reviewed
+//   --accept <kind,kind>   let a write proceed past named flagged-row kinds you have read
 //
 // Challenger and WTA 125 are the next tours to add (see calendar/pages.ts).
 // Events are only ever added or updated, never deleted: events missing from the
@@ -20,12 +22,40 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { promoteIfValid, formatValidationReport } from "../src/lib/data/ingest";
 import { CALENDAR_PAGES } from "../src/lib/data/calendar/pages";
 import { snapshotFileName } from "../src/lib/data/calendar/fetch";
-import { calendarSource, planCalendarImport, type CalendarDeps } from "../src/lib/data/calendar/run";
+import {
+  calendarSource,
+  checkReviewedRevisions,
+  parseRevisions,
+  planCalendarImport,
+  type CalendarDeps,
+} from "../src/lib/data/calendar/run";
 import { formatReport } from "../src/lib/data/calendar/report";
 
+// Strict flag parsing: "--flag value" and "--flag=value" both work, and an unknown
+// flag is an error, so a typo can never silently widen or change a run.
+const VALUE_FLAGS = ["--season", "--tour", "--revisions", "--accept"];
+const BOOLEAN_FLAGS = ["--write"];
+const args = new Map<string, string | true>();
+{
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i++) {
+    const eq = argv[i].indexOf("=");
+    const flag = eq < 0 ? argv[i] : argv[i].slice(0, eq);
+    const inline = eq < 0 ? undefined : argv[i].slice(eq + 1);
+    if (BOOLEAN_FLAGS.includes(flag) && inline === undefined) {
+      args.set(flag, true);
+    } else if (VALUE_FLAGS.includes(flag)) {
+      const value = inline ?? argv[++i];
+      if (value === undefined || value.startsWith("--")) throw new Error(`${flag} needs a value`);
+      args.set(flag, value);
+    } else {
+      throw new Error(`Unknown option "${argv[i]}". Options: ${[...VALUE_FLAGS, ...BOOLEAN_FLAGS].join(", ")}`);
+    }
+  }
+}
 function arg(name: string): string | undefined {
-  const i = process.argv.indexOf(name);
-  return i >= 0 ? process.argv[i + 1] : undefined;
+  const v = args.get(name);
+  return typeof v === "string" ? v : undefined;
 }
 
 async function main() {
@@ -40,7 +70,8 @@ async function main() {
       throw new Error(`--tour "${t}" is not supported yet (supported: ${Object.keys(CALENDAR_PAGES).join(", ")})`);
     }
   }
-  const write = process.argv.includes("--write");
+  const write = args.has("--write");
+  const accept = (arg("--accept") ?? "").split(",").map((k) => k.trim()).filter(Boolean);
 
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL }),
@@ -104,7 +135,7 @@ async function main() {
   };
 
   try {
-    const plan = await planCalendarImport({ season, tours }, deps);
+    const plan = await planCalendarImport({ season, tours, accept }, deps);
     console.log(formatReport(plan.report, write ? "write" : "dry-run"));
     console.log(`\nRaw pages saved in ${path.relative(process.cwd(), snapDir)}/`);
 
@@ -115,6 +146,16 @@ async function main() {
     if (plan.report.blocking.length > 0) {
       throw new Error("Refusing to write: the report has blocking problems (see above).");
     }
+    // Only the exact page revisions a person reviewed may be applied.
+    const revisionProblems = checkReviewedRevisions(plan.report.revisions, parseRevisions(arg("--revisions")));
+    if (revisionProblems.length > 0) {
+      throw new Error(
+        "Refusing to write:\n  - " +
+          revisionProblems.join("\n  - ") +
+          `\nTo apply what the dry run showed, pass: --revisions ${plan.report.revisions.map((v) => `${v.title}=${v.revid}`).join(",")}`,
+      );
+    }
+    console.log(`\nTarget database host: ${new URL(process.env.DIRECT_URL ?? process.env.DATABASE_URL ?? "postgres://unset").hostname}`);
     if (plan.writes.tournaments.length === 0) {
       console.log("\nNothing to write: the database already matches the page.");
       return;

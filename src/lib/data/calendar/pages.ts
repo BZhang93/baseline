@@ -9,6 +9,8 @@ export const ATP_PAGE: PageConfig = {
   tierMap: {
     "Grand Slam": "GRAND_SLAM",
     "ATP Masters 1000": "ATP_1000",
+    "ATP 1000": "ATP_1000",
+    "Masters 1000": "ATP_1000",
     "ATP 500": "ATP_500",
     "ATP 250": "ATP_250",
   },
@@ -21,6 +23,8 @@ export const WTA_PAGE: PageConfig = {
   tierMap: {
     "Grand Slam": "GRAND_SLAM",
     "WTA 1000": "WTA_1000",
+    "WTA 1000 Mandatory": "WTA_1000",
+    "WTA 1000 Non-Mandatory": "WTA_1000",
     "WTA 500": "WTA_500",
     "WTA 250": "WTA_250",
   },

@@ -13,11 +13,13 @@ import {
   buildBlocking,
   coverageByMonth,
   diffCalendar,
+  findOverlaps,
   mergeForWrite,
   type CalendarReport,
   type ExistingEvent,
 } from "./report";
 import { normalizeKey } from "./text";
+import { validateLoadedData } from "../validate";
 import { parseCalendarPage, type CalendarIssue, type RawEvent } from "./wikitext";
 
 export interface CategoryRow {
@@ -51,7 +53,14 @@ export interface CalendarPlan {
 }
 
 export async function planCalendarImport(
-  opts: { season: number; tours: string[]; /** Test hook: override each tour's minimum event count. */ minEvents?: Record<string, number> },
+  opts: {
+    season: number;
+    tours: string[];
+    /** Issue kinds a person has explicitly accepted (see BLOCKING_KINDS). */
+    accept?: string[];
+    /** Test hook: override each tour's minimum event count. */
+    minEvents?: Record<string, number>;
+  },
   deps: CalendarDeps,
 ): Promise<CalendarPlan> {
   const issues: CalendarIssue[] = [];
@@ -108,31 +117,38 @@ export async function planCalendarImport(
   );
   issues.push(...cats.issues);
 
-  const reportIssues = issues.filter((i) => wanted.includes(i.tour) || i.kind === "page-error");
+  // What a write sends: new events and changed ones (blank source values never
+  // erase stored ones), plus the points/prize tables for the tiers they use.
+  const existingByKey = new Map(existing.map((e) => [`${e.tour}|${normalizeKey(e.name)}`, e]));
+  const toWrite = [...diff.added, ...diff.changed.map((c) => c.planned)];
+  const tournaments = toWrite.map((p) =>
+    mergeForWrite(p, existingByKey.get(`${p.input.tour}|${normalizeKey(p.input.name)}`) ?? null),
+  );
+  const usedTiers = new Set(toWrite.map((p) => `${p.input.tour}:${p.input.tier}`));
+  const categories = cats.categories.filter((c) => usedTiers.has(`${c.tour}:${c.tier}`));
+
+  // The dry run applies the same validator a write uses, so a failure shows up now.
+  const validation = validateLoadedData({ categories, tournaments, rankings: [] }, { expectedSeason: opts.season });
+
   const blocking: string[] = buildBlocking({
-    issues: reportIssues,
-    pageCounts: Object.fromEntries(Object.entries(pageCounts).filter(([t]) => wanted.includes(t))),
+    issues,
+    pageCounts,
     minEvents: { ...minEvents, ...opts.minEvents },
     existingCounts,
+    accept: opts.accept,
+    diff,
+    validationErrors: validation.errors.map((e) => `${e.entity}: ${e.message}`),
   });
   if (issues.some((i) => i.kind === "page-error")) {
     blocking.push("A page failed to load, so shared event names may be labeled differently and the comparison above is not reliable");
   }
-
-  // What a write sends: new events and changed ones (blank source values never
-  // erase stored ones), plus the points/prize tables for the tiers they use.
-  const existingByName = new Map(existing.map((e) => [normalizeKey(e.name), e]));
-  const toWrite = [...diff.added, ...diff.changed.map((c) => c.planned)];
-  const tournaments = toWrite.map((p) => mergeForWrite(p, existingByName.get(normalizeKey(p.input.name)) ?? null));
-  const usedTiers = new Set(toWrite.map((p) => `${p.input.tour}:${p.input.tier}`));
-  const categories = cats.categories.filter((c) => usedTiers.has(`${c.tour}:${c.tier}`));
 
   const report: CalendarReport = {
     season: opts.season,
     tours: wanted,
     revisions,
     diff,
-    issues: reportIssues,
+    issues,
     carriedForwardCategories: cats.carriedForward,
     coverage: coverageByMonth(planned),
     assumptions: {
@@ -143,6 +159,7 @@ export async function planCalendarImport(
     },
     blocking,
     pageCounts,
+    overlaps: findOverlaps(planned),
   };
   return { report, writes: { tournaments, categories } };
 }
@@ -158,4 +175,35 @@ export function calendarSource(
     tournaments: async () => writes.tournaments,
     rankings: async () => [],
   };
+}
+
+// "--revisions 2027_ATP_Tour=123,2027_WTA_Tour=456" -> { 2027_ATP_Tour: 123, ... }
+export function parseRevisions(arg: string | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const part of (arg ?? "").split(",").map((p) => p.trim()).filter(Boolean)) {
+    const m = /^([^=]+)=(\d+)$/.exec(part);
+    if (!m) throw new Error(`--revisions: cannot read "${part}" (expected Page_title=revision_id)`);
+    out[m[1]] = Number(m[2]);
+  }
+  return out;
+}
+
+// Wikipedia pages are publicly editable, so a write may only apply the exact
+// revisions a person reviewed in the dry run. Anything else is refused.
+export function checkReviewedRevisions(
+  actual: { title: string; revid: number }[],
+  reviewed: Record<string, number>,
+): string[] {
+  const problems: string[] = [];
+  for (const a of actual) {
+    const want = reviewed[a.title];
+    if (want == null) {
+      problems.push(`No reviewed revision given for ${a.title} (it is now at revision ${a.revid})`);
+    } else if (want !== a.revid) {
+      problems.push(
+        `${a.title} changed since the dry run you reviewed: reviewed revision ${want}, now ${a.revid}. Re-run the dry run and review it again`,
+      );
+    }
+  }
+  return problems;
 }
