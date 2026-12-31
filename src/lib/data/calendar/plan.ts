@@ -9,7 +9,7 @@ import { normalizeKey, shortDate } from "./text";
 import type { CalendarIssue, RawEvent } from "./wikitext";
 
 export type GeoSource = "database" | "wikipedia" | "missing";
-export type DrawSource = "page" | "prior-year" | "tier-default";
+export type DrawSource = "page" | "stored" | "prior-year" | "tier-default";
 
 export interface PlannedEvent {
   input: TournamentInput;
@@ -26,6 +26,9 @@ export interface PlanContext {
   geo: GeoLookup;
   /// Draw sizes of last season's events, keyed by normalized name.
   priorDrawSizes: Map<string, number>;
+  /// Draw sizes already stored for this season, keyed by normalized name. A stored
+  /// value is kept over a fallback so a re-run never overwrites it.
+  existingDrawSizes?: Map<string, number>;
 }
 
 // Used only when neither the page nor last season gives a draw size. These are
@@ -74,6 +77,16 @@ export function planTournaments(
   const planned: PlannedEvent[] = [];
   for (const { e, name } of named) {
     const key = normalizeKey(name);
+    // The loader and validator require the start date to fall in the season; an
+    // event listed in the last days of the previous year is reported, not imported.
+    if (e.startDate.getUTCFullYear() !== ctx.season) {
+      issues.push({
+        kind: "out-of-season",
+        tour: e.tour,
+        text: `${name} starts ${e.startDate.toISOString().slice(0, 10)}, outside ${ctx.season}; not imported`,
+      });
+      continue;
+    }
     if (seen.has(key)) {
       issues.push({ kind: "duplicate", tour: e.tour, text: `Duplicate event name after disambiguation: ${name}` });
       continue;
@@ -84,12 +97,19 @@ export function planTournaments(
     const country = canonicalCountry(e.countryName);
     const geo = ctx.geo.find(city, country);
     const countryCode = geo?.countryCode ?? ctx.geo.countryCode(country) ?? undefined;
+    if (!countryCode) {
+      issues.push({ kind: "no-country-code", tour: e.tour, text: `${name}: no country code for "${country}"` });
+    }
 
     let drawSize = e.drawSize;
     let drawSource: DrawSource = "page";
     if (drawSize == null) {
-      const prior = ctx.priorDrawSizes.get(normalizeKey(e.displayName));
-      if (prior != null) {
+      const stored = ctx.existingDrawSizes?.get(key);
+      const prior = ctx.priorDrawSizes.get(key) ?? ctx.priorDrawSizes.get(normalizeKey(e.displayName));
+      if (stored != null) {
+        drawSize = stored;
+        drawSource = "stored";
+      } else if (prior != null) {
         drawSize = prior;
         drawSource = "prior-year";
       } else {

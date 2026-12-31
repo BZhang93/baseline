@@ -46,6 +46,8 @@ export type IssueKind =
   | "unparsed-row"
   | "duplicate"
   | "no-category"
+  | "no-country-code"
+  | "out-of-season"
   | "page-error";
 
 export interface CalendarIssue {
@@ -91,6 +93,24 @@ export function stripLinks(s: string): string {
 
 function linkTargets(s: string): string[] {
   return [...s.matchAll(/\[\[([^\]|#]*)(?:[|#][^\]]*)?\]\]/g)].map((m) => m[1].trim());
+}
+
+// Splits "[[City, State|City]], Country" at the last comma outside [[ ]].
+function splitCityCountry(raw: string): { city: string; country: string } | null {
+  let depth = 0;
+  let last = -1;
+  for (let i = 0; i < raw.length; i++) {
+    if (raw.startsWith("[[", i)) {
+      depth++;
+      i++;
+    } else if (raw.startsWith("]]", i)) {
+      depth = Math.max(0, depth - 1);
+      i++;
+    } else if (raw[i] === "," && depth === 0) {
+      last = i;
+    }
+  }
+  return last < 0 ? null : { city: raw.slice(0, last), country: raw.slice(last + 1) };
 }
 
 function clean(s: string): string {
@@ -284,14 +304,13 @@ export function parseCalendarPage(
       // Location is the line after the name; "City, Country" or "A / B, Country".
       const locRawIdx = lines.findIndex((l, idx) => idx > 0 && /,/.test(clean(l)) && !SURFACE_LINE.test(clean(l)) && clean(l) !== tierLabel);
       const locRaw = locRawIdx > 0 ? lines[locRawIdx] : "";
-      const locText = clean(locRaw);
-      const comma = locText.lastIndexOf(",");
-      if (!locText || comma < 0) {
+      const parts = splitCityCountry(locRaw);
+      const city = parts ? clean(parts.city) : "";
+      const countryName = parts ? clean(parts.country) : "";
+      if (!parts || !city || !countryName) {
         issues.push({ kind: "no-location", tour: config.tour, text: name });
         continue;
       }
-      const city = locText.slice(0, comma).trim();
-      const countryName = locText.slice(comma + 1).trim();
 
       if (!weekDates || weekDates.length === 0) {
         issues.push({ kind: "no-date", tour: config.tour, text: name });
@@ -315,7 +334,8 @@ export function parseCalendarPage(
         displayName: name,
         articleTitle: nameTargets[0] || null,
         city,
-        cityTitles: linkTargets(locRaw),
+        // Only the city part: a country article must never supply coordinates.
+        cityTitles: linkTargets(parts.city),
         countryName,
         tierLabel,
         tier,

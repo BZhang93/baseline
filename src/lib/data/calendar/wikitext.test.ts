@@ -126,6 +126,14 @@ ${rows}
     expect(iso(events[0].startDate)).toBe("2026-12-28");
   });
 
+  it("takes geocoding titles from the city only, never the country", () => {
+    const wt = table(`| |4 Jan\n| style="background:#FFFFFF;" |[[Zeta Open]]<br/>\n[[Indian Wells, California|Indian Wells]], [[United States]]<br/>\nATP 250<br/>\nHard –  – 32S`);
+    const { events } = parseCalendarPage(wt, ATP_PAGE, 2027);
+    expect(events[0].city).toBe("Indian Wells");
+    expect(events[0].countryName).toBe("United States");
+    expect(events[0].cityTitles).toEqual(["Indian Wells, California"]);
+  });
+
   it("reports a page with no Schedule section", () => {
     const { events, issues } = parseCalendarPage("Nothing here", ATP_PAGE, 2027);
     expect(events).toHaveLength(0);

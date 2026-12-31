@@ -86,7 +86,13 @@ export async function planCalendarImport(
   const priorDrawSizes = new Map(prior.map((p) => [normalizeKey(p.name), p.drawSize]));
 
   const wanted = opts.tours.map((t) => t.toUpperCase());
-  const plan = planTournaments(raw, { season: opts.season, geo: makeGeoLookup(geoRows), priorDrawSizes });
+  const existingDrawSizes = new Map(existing.map((e) => [normalizeKey(e.name), e.drawSize]));
+  const plan = planTournaments(raw, {
+    season: opts.season,
+    geo: makeGeoLookup(geoRows),
+    priorDrawSizes,
+    existingDrawSizes,
+  });
   issues.push(...plan.issues);
   let planned: PlannedEvent[] = plan.planned.filter((p) => wanted.includes(p.input.tour));
   planned = await fillMissingGeo(planned, deps.fetchFn);
@@ -103,12 +109,15 @@ export async function planCalendarImport(
   issues.push(...cats.issues);
 
   const reportIssues = issues.filter((i) => wanted.includes(i.tour) || i.kind === "page-error");
-  const blocking = buildBlocking({
+  const blocking: string[] = buildBlocking({
     issues: reportIssues,
     pageCounts: Object.fromEntries(Object.entries(pageCounts).filter(([t]) => wanted.includes(t))),
     minEvents: { ...minEvents, ...opts.minEvents },
     existingCounts,
   });
+  if (issues.some((i) => i.kind === "page-error")) {
+    blocking.push("A page failed to load, so shared event names may be labeled differently and the comparison above is not reliable");
+  }
 
   // What a write sends: new events and changed ones (blank source values never
   // erase stored ones), plus the points/prize tables for the tiers they use.

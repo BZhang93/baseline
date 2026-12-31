@@ -5,7 +5,7 @@ export function normalizeKey(s: string): string {
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[''`]/g, "")
+    .replace(/['‘’`]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }

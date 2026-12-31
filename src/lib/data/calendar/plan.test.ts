@@ -99,7 +99,40 @@ describe("planTournaments: places", () => {
   });
 });
 
+describe("planTournaments: guards", () => {
+  it("reports, and does not import, an event that starts outside the season", () => {
+    const { planned, issues } = planTournaments(
+      [raw({ displayName: "Late Dec Open", startDate: d("2026-12-28"), endDate: d("2027-01-03") })],
+      ctx(),
+    );
+    expect(planned).toHaveLength(0);
+    expect(issues[0].kind).toBe("out-of-season");
+  });
+
+  it("flags a country with no known code instead of storing it silently", () => {
+    const { planned, issues } = planTournaments(
+      [raw({ displayName: "Nassau Open", city: "Nassau", countryName: "Bahamas", cityTitles: ["Nassau"] })],
+      ctx(),
+    );
+    expect(planned[0].input.countryCode).toBeUndefined();
+    expect(issues).toContainEqual(expect.objectContaining({ kind: "no-country-code" }));
+  });
+});
+
 describe("planTournaments: draw size", () => {
+  it("keeps a draw size already stored for the event over any fallback", () => {
+    const c = { ...ctx([["a open", 99]]), existingDrawSizes: new Map([["a open", 28]]) };
+    const { planned } = planTournaments([raw({ displayName: "A Open", drawSize: null })], c);
+    expect([planned[0].input.drawSize, planned[0].drawSource]).toEqual([28, "stored"]);
+  });
+  it("finds last season's size under the disambiguated name too", () => {
+    const { planned } = planTournaments(
+      [raw({ displayName: "Madrid Open", tour: "WTA", tier: "WTA_1000", drawSize: null }), raw({ displayName: "Madrid Open" })],
+      ctx([["madrid open (wta)", 96]]),
+    );
+    const wta = planned.find((p) => p.input.name === "Madrid Open (WTA)")!;
+    expect([wta.input.drawSize, wta.drawSource]).toEqual([96, "prior-year"]);
+  });
   it("keeps the page's draw size", () => {
     const { planned } = planTournaments([raw({ displayName: "A Open", drawSize: 48 })], ctx());
     expect([planned[0].input.drawSize, planned[0].drawSource]).toEqual([48, "page"]);
@@ -141,5 +174,13 @@ describe("buildCategories", () => {
     const r = buildCategories([{ tour: Tour.ATP, tier: "CHALLENGER_175" }], 2027, [row(2026)]);
     expect(r.categories).toHaveLength(0);
     expect(r.issues[0].kind).toBe("no-category");
+  });
+});
+
+import { normalizeKey } from "./text";
+describe("normalizeKey", () => {
+  it("treats curly and straight apostrophes alike, and ignores accents and case", () => {
+    expect(normalizeKey("\u2019s-Hertogenbosch")).toBe(normalizeKey("'s-Hertogenbosch"));
+    expect(normalizeKey("Mérida Open")).toBe("merida open");
   });
 });

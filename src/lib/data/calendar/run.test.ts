@@ -141,6 +141,7 @@ describe("planCalendarImport", () => {
     );
     expect(report.blocking.join(" ")).toContain("WTA");
     expect(report.blocking.join(" ")).toContain("missingtitle");
+    expect(report.blocking.join(" ")).toContain("not reliable");
   });
 
   it("blocks when a page parses to far fewer events than expected", async () => {
