@@ -43,14 +43,23 @@ type ScorableTournament = {
   cutoff: { liveCutoffRank: number | null } | null;
 };
 
-function toCandidate(
+// The player's acceptance gap for one event (rank vs the live cutoff estimate).
+function gapFor(
   t: ScorableTournament,
   player: Pick<Player, "ranking" | "rankingTour"> | null,
-): CandidateEvent {
+) {
   const eventRankingTour = rankingTourFor(t.tour);
   const rank =
     eventRankingTour != null && eventRankingTour === player?.rankingTour ? player.ranking : null;
   const cutoffRank = t.cutoff?.liveCutoffRank ?? null;
+  return { rank, cutoffRank, gap: computeGap(rank, cutoffRank, null, null) };
+}
+
+function toCandidate(
+  t: ScorableTournament,
+  player: Pick<Player, "ranking" | "rankingTour"> | null,
+): CandidateEvent {
+  const { rank, cutoffRank, gap } = gapFor(t, player);
   return {
     id: t.id,
     startDate: t.startDate,
@@ -64,7 +73,7 @@ function toCandidate(
     currency: t.category?.currency ?? "USD",
     fieldRefRank: cutoffRank,
     playerRankForEvent: rank,
-    acceptance: computeGap(rank, cutoffRank, null, null).status,
+    acceptance: gap.status,
   };
 }
 
@@ -513,6 +522,9 @@ export interface PickerCandidate extends PickerTournament {
   fieldRefRank: number | null; // live cutoff rank (field-strength proxy)
   playerRankForEvent: number | null; // player's applicable rank, else null
   acceptance: AcceptanceStatus;
+  // Ranking spots below the cutoff estimate (0 if in), so the shared badge can say
+  // "12 spots short". Null when unknown.
+  acceptanceSpots: number | null;
 }
 
 // Candidate events for the create-schedule picker + optimizer. Scoped to the
@@ -529,6 +541,7 @@ export async function getScheduleCandidates(
   return rows.map((t) => ({
     // Optimizer fields (rank/cutoff/acceptance) via the shared mapping…
     ...toCandidate(t, player),
+    acceptanceSpots: gapFor(t, player).gap.spots,
     // …plus the display fields the picker needs.
     name: t.name,
     tour: t.tour,

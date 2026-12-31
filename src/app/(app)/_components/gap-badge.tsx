@@ -1,23 +1,33 @@
-import type { GapView } from "@/lib/tournaments";
+import type { AcceptanceStatus, GapView } from "@/lib/tournaments";
 
-// Deterministic acceptance badge (PRD §6.3.1): In / Borderline / Out, or a
-// neutral "Cutoff N/A" when the gap can't be computed (no cutoff data). Ranking
-// is required at onboarding, so "unknown" means missing cutoff data, not a
-// missing ranking (BRA-88).
-export function GapBadge({ gap }: { gap: GapView }) {
-  const styles: Record<GapView["status"], string> = {
+// The one acceptance badge (PRD §6.3.1), used everywhere an event shows whether
+// the player is likely to get in. Colors: In = green, Out = red, Borderline and
+// Unknown = gray; the words carry the meaning too. `spots` / `points` are
+// optional so compact lists that only know the status still render it.
+export function GapBadge({
+  gap,
+}: {
+  gap: { status: AcceptanceStatus; spots?: GapView["spots"]; points?: GapView["points"] };
+}) {
+  const styles: Record<AcceptanceStatus, string> = {
     in: "bg-green-100 text-green-800",
-    borderline: "bg-amber-100 text-amber-800",
+    borderline: "bg-gray-100 text-gray-700",
     out: "bg-red-100 text-red-800",
     unknown: "bg-gray-100 text-gray-600",
   };
+  const spots = gap.spots ?? null;
+  const points = gap.points ?? null;
   const label =
     gap.status === "in"
       ? "You're in"
       : gap.status === "borderline"
-        ? `Borderline · ${gap.spots} spots`
+        ? spots != null
+          ? `Borderline · ${spots} ${spots === 1 ? "spot" : "spots"}`
+          : "Borderline"
         : gap.status === "out"
-          ? `${gap.spots} spots${gap.points != null ? ` · ${gap.points} pts` : ""} short`
+          ? spots != null
+            ? `${spots} ${spots === 1 ? "spot" : "spots"}${points != null ? ` · ${points} pts` : ""} short`
+            : "Out of reach"
           : "Cutoff N/A";
   return (
     <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${styles[gap.status]}`}>
