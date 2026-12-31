@@ -10,7 +10,7 @@ import {
   cadenceForRest,
   type OptimizerWeights,
 } from "@/lib/optimizer";
-import type { AcceptanceStatus } from "@/lib/tournaments";
+import { GapBadge } from "../../_components/gap-badge";
 import type { TransportMode } from "@/generated/prisma/enums";
 import {
   formatDateRange,
@@ -87,13 +87,6 @@ function numberOrUndefined(v: string): number | undefined {
 // New schedules default their window to the end of the current year, so it
 // covers the rest of the season out of the box (mirrors Browse).
 const DEFAULT_TO = `${new Date().getUTCFullYear()}-12-31`;
-
-const ACCEPTANCE: Record<AcceptanceStatus, { label: string; className: string } | null> = {
-  in: { label: "In", className: "bg-green-100 text-green-700" },
-  borderline: { label: "Borderline", className: "bg-amber-100 text-amber-700" },
-  out: { label: "Reach", className: "bg-gray-100 text-gray-600" },
-  unknown: null,
-};
 
 export interface ScheduleFormInitial {
   name?: string;
@@ -377,7 +370,8 @@ export function CreateScheduleForm({
         surface: c.surface,
         expectedPoints: v.expectedPoints,
         expectedPrize: v.expectedPrize,
-        reach: c.acceptance,
+        // The same status the badge shows, so the explanation never contradicts it.
+        reach: c.gap.status,
       });
     }
     if (picks.length === 0) return;
@@ -755,7 +749,6 @@ export function CreateScheduleForm({
           <ol className="mt-2 flex flex-col gap-2">
             {selected.map((t, i) => {
               const v = eventExpectedValue(t);
-              const badge = ACCEPTANCE[t.acceptance];
               const isConflict = conflictIds.has(t.id);
               return (
                 <li
@@ -769,7 +762,7 @@ export function CreateScheduleForm({
                       <span className="text-gray-400">{i + 1}.</span> {t.name}{" "}
                       <span className="text-gray-500">· {formatDateRange(t.startDate, t.endDate)}</span>
                     </div>
-                    <div className="mt-0.5 flex items-center gap-2 text-xs text-gray-500">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-500">
                       {isConflict ? (
                         <span className="rounded bg-red-100 px-1.5 py-0.5 text-red-700">
                           Same-week conflict · not counted
@@ -779,8 +772,8 @@ export function CreateScheduleForm({
                           <span>
                             ≈{v.expectedPoints} pts{v.resultLabel ? ` · reach ~${v.resultLabel}` : ""}
                           </span>
-                          {badge && (
-                            <span className={`rounded px-1.5 py-0.5 ${badge.className}`}>{badge.label}</span>
+                          {t.gap.status !== "unknown" && (
+                            <GapBadge gap={t.gap} />
                           )}
                         </>
                       )}
@@ -944,7 +937,6 @@ export function CreateScheduleForm({
           {filteredAvailable.map((t) => {
             const collides = conflictsWith(t, path);
             const v = eventExpectedValue(t);
-            const badge = ACCEPTANCE[t.acceptance];
             return (
               <li
                 key={t.id}
@@ -964,8 +956,8 @@ export function CreateScheduleForm({
                     <span>
                       ≈{v.expectedPoints} pts · {formatMoney(v.expectedPrize)}
                     </span>
-                    {badge && (
-                      <span className={`rounded px-1.5 py-0.5 ${badge.className}`}>{badge.label}</span>
+                    {t.gap.status !== "unknown" && (
+                      <GapBadge gap={t.gap} />
                     )}
                   </div>
                 </div>

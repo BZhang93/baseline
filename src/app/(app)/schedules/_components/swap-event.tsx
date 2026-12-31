@@ -3,16 +3,9 @@
 import { useState, useTransition } from "react";
 import type { PickerCandidate } from "@/lib/schedules";
 import { eventExpectedValue } from "@/lib/optimizer";
-import type { AcceptanceStatus } from "@/lib/tournaments";
+import { GapBadge } from "../../_components/gap-badge";
 import { formatMoney, formatTierLabel, formatSurface } from "@/lib/format";
 import { swapEventAction } from "../actions";
-
-const ACCEPTANCE: Record<AcceptanceStatus, { label: string; className: string } | null> = {
-  in: { label: "In", className: "bg-green-100 text-green-700" },
-  borderline: { label: "Borderline", className: "bg-amber-100 text-amber-700" },
-  out: { label: "Reach", className: "bg-gray-100 text-gray-600" },
-  unknown: null,
-};
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 const deltaClass = (n: number) => (n > 0 ? "text-green-700" : n < 0 ? "text-red-600" : "text-gray-400");
@@ -54,7 +47,6 @@ export function SwapEvent({
             const v = eventExpectedValue(a);
             const dPts = v.expectedPoints - cur.expectedPoints;
             const dPrize = v.expectedPrize - cur.expectedPrize;
-            const badge = ACCEPTANCE[a.acceptance];
             return (
               <li key={a.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                 <span className="font-medium text-gray-700">{a.name}</span>
@@ -66,8 +58,8 @@ export function SwapEvent({
                   {formatMoney(v.expectedPrize)}{" "}
                   <span className={deltaClass(dPrize)}>({signed(dPrize)})</span>
                 </span>
-                {badge && (
-                  <span className={`rounded px-1.5 py-0.5 ${badge.className}`}>{badge.label}</span>
+                {a.gap.status !== "unknown" && (
+                  <GapBadge gap={a.gap} />
                 )}
                 <button
                   disabled={isPending}
