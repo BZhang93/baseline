@@ -204,7 +204,7 @@ function parseWeekLine(line: string): { month: number; day: number } | null {
   return month >= 0 && day >= 1 && day <= 31 ? { month, day } : null;
 }
 
-function parseWeekCell(content: string): { month: number; day: number }[] | null {
+function parseWeekCell(content: string, season: number): { month: number; day: number }[] | null {
   const dates = content
     .replace(/<br\s*\/?>/gi, "\n")
     .split("\n")
@@ -212,6 +212,11 @@ function parseWeekCell(content: string): { month: number; day: number }[] | null
     .filter(Boolean)
     .map(parseWeekLine);
   if (dates.length === 0 || dates.some((d) => d == null)) return null;
+  // Reject impossible dates (31 Feb): the day must survive a round trip.
+  for (const d of dates as { month: number; day: number }[]) {
+    const t = new Date(Date.UTC(season, d.month, d.day));
+    if (t.getUTCMonth() !== d.month || t.getUTCDate() !== d.day) return null;
+  }
   return dates as { month: number; day: number }[];
 }
 
@@ -312,12 +317,14 @@ export function parseCalendarPage(
 
         let rest = cells;
         let newWeek = false;
-        const weekParsed = parseWeekCell(cells[0]);
+        // A linked date ("[[...|8 Feb]]") is still a date: read the text, not the markup.
+        const firstText = stripLinks(cells[0]);
+        const weekParsed = parseWeekCell(firstText, season);
         if (weekParsed) {
           weekDates = weekParsed;
           rest = cells.slice(1);
           newWeek = true;
-        } else if (looksLikeDateText(cells[0])) {
+        } else if (looksLikeDateText(firstText)) {
           // A week we cannot read: never reuse the previous week's date for it.
           weekDates = null;
           rest = cells.slice(1);
@@ -325,7 +332,19 @@ export function parseCalendarPage(
           flag("unparsed-row", `Week cell not understood: "${cells[0].replace(/\s+/g, " ")}"`);
         }
 
-        const eventCell = rest.find((c) => c.includes("[[") || SURFACE_LINE.test(c));
+        const eventIdx = rest.findIndex((c) => c.includes("[[") || SURFACE_LINE.test(c));
+        const eventCell = eventIdx >= 0 ? rest[eventIdx] : undefined;
+        if (eventCell && eventIdx > 0 && looksLikeEventCell(eventLines(eventCell))) {
+          // An event must be the first cell after the week cell. Anything before it
+          // is a cell we did not read (an odd or empty week cell, a template), so
+          // the week is unknown: never reuse the previous one.
+          weekDates = null;
+          flag(
+            "unparsed-row",
+            `A cell before the event "${clean(eventLines(eventCell)[0] ?? "")}" was not understood: "${clean(rest[0]).slice(0, 40)}"`,
+          );
+          continue;
+        }
         if (!eventCell) {
           if (newWeek) flag("unparsed-row", `A new week has no event cell (${heading})`);
           continue; // otherwise a result-only continuation row

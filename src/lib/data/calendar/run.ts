@@ -13,6 +13,7 @@ import {
   buildBlocking,
   coverageByMonth,
   diffCalendar,
+  findOddStarts,
   findOverlaps,
   mergeForWrite,
   type CalendarReport,
@@ -160,6 +161,7 @@ export async function planCalendarImport(
     blocking,
     pageCounts,
     overlaps: findOverlaps(planned),
+    oddStarts: findOddStarts(planned),
   };
   return { report, writes: { tournaments, categories } };
 }

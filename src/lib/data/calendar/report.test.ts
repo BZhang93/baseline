@@ -203,6 +203,7 @@ describe("formatReport", () => {
         revisions: [{ title: "2027_ATP_Tour", revid: 123 }],
         diff: { added: [p], changed: [], unchanged: [], missingFromSource: [], possibleRenames: [], nameConflicts: [] },
         overlaps: [],
+        oddStarts: [],
         issues: [{ kind: "team-event", tour: "ATP", text: "Davis Cup Finals" }],
         carriedForwardCategories: ["ATP ATP_250"],
         coverage: { ATP: [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },

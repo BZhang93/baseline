@@ -151,6 +151,34 @@ ${rows}
     expect(issues.some((i) => i.kind === "no-date" && i.text === "Beta Open")).toBe(true);
   });
 
+  describe("a week cell that is not a plain date never lets the previous week's date stand", () => {
+    const rows = (weekCell: string) =>
+      table(`| |4 Jan\n${event("Alpha Open", "ATP 250")}\n|-\n| ${weekCell}\n${event("Beta Open", "ATP 250")}`);
+    for (const cell of ["TBD", "8–14", "{{nowrap|11 Jan}}", "{{dts|2027|1|11}}"]) {
+      it(`flags "${cell}" instead of importing the event at the earlier date`, () => {
+        const { events, issues } = parseCalendarPage(rows(cell), ATP_PAGE, 2027);
+        expect(events.map((e) => e.displayName)).toEqual(["Alpha Open"]);
+        expect(issues.some((i) => i.kind === "unparsed-row" && i.text.includes("was not understood"))).toBe(true);
+      });
+    }
+
+    it("reads a linked date as a date", () => {
+      const { events, issues } = parseCalendarPage(rows("[[11 January|11 Jan]]"), ATP_PAGE, 2027);
+      expect(events.map((e) => [e.displayName, iso(e.startDate)])).toEqual([
+        ["Alpha Open", "2027-01-04"],
+        ["Beta Open", "2027-01-11"],
+      ]);
+      expect(issues).toEqual([]);
+    });
+
+    it("rejects an impossible date such as 31 Feb", () => {
+      const wt = `== Schedule ==\n=== February ===\n{|\n|-\n| |31 Feb\n${event("Gamma Open", "ATP 250")}\n|}\n== See also ==`;
+      const { events, issues } = parseCalendarPage(wt, ATP_PAGE, 2027);
+      expect(events).toHaveLength(0);
+      expect(issues.length).toBeGreaterThan(0);
+    });
+  });
+
   it("accepts 'ATP 1000' as well as 'ATP Masters 1000'", () => {
     const wt = table(`| |4 Jan\n${event("Masters One", "ATP 1000")}`);
     expect(parseCalendarPage(wt, ATP_PAGE, 2027).events[0].tier).toBe("ATP_1000");

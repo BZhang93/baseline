@@ -151,6 +151,8 @@ export interface CalendarReport {
   pageCounts: Record<string, number>;
   /// Same-tour date overlaps involving a Slam or a 1000, for a person to check.
   overlaps: string[];
+  /// Events that do not start on a Monday.
+  oddStarts: string[];
 }
 
 // Issue kinds that stop a write, because each means an event may be missing or
@@ -208,6 +210,14 @@ export function buildBlocking(args: {
   }
   for (const e of args.validationErrors ?? []) out.push(`Validation: ${e}`);
   return out;
+}
+
+// Events that do not start on a Monday. A few real ones start on a Sunday, but a
+// typo in a date shows up here too, so a person should glance at the list.
+export function findOddStarts(planned: PlannedEvent[]): string[] {
+  return planned
+    .filter((p) => p.input.startDate.getUTCDay() !== 1)
+    .map((p) => `${p.input.name}: starts ${iso(p.input.startDate)} (${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][p.input.startDate.getUTCDay()]})`);
 }
 
 // Pairs of events on the same tour whose dates overlap. A two-week event listed
@@ -304,6 +314,12 @@ export function formatReport(r: CalendarReport, mode: "dry-run" | "write"): stri
     L.push("");
     L.push("OVERLAPPING DATES (the page lists weeks only; check against the official calendar):");
     for (const o of r.overlaps) L.push(`  ${o}`);
+  }
+
+  if (r.oddStarts.length) {
+    L.push("");
+    L.push("NOT STARTING ON A MONDAY (usually fine; a typo in a date would show up here):");
+    for (const o of r.oddStarts) L.push(`  ${o}`);
   }
 
   L.push("");
