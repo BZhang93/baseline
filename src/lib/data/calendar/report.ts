@@ -60,6 +60,11 @@ function compare(p: PlannedEvent, existing: ExistingEvent): FieldChange[] {
   add("surface", existing.surface, planned.surface);
   add("startDate", iso(existing.startDate), iso(planned.startDate));
   add("endDate", iso(existing.endDate), iso(planned.endDate));
+  // Coordinates the source now has but the stored event lacks are a change, so a
+  // re-run can repair an earlier write whose lookup failed.
+  if ((existing.lat == null || existing.long == null) && planned.lat != null && planned.long != null) {
+    out.push({ field: "coordinates", from: "none", to: `${planned.lat.toFixed(4)}, ${planned.long.toFixed(4)}` });
+  }
   // A draw size we had to guess (not on the page) never counts as a change.
   if (p.drawSource === "page") add("drawSize", existing.drawSize, planned.drawSize);
   return out;
@@ -172,6 +177,8 @@ export const BLOCKING_KINDS = [
   "no-country-code",
   // Any possible rename: writing it would leave the old row beside the new one.
   "possible-rename",
+  // Travel legs need coordinates; a lookup that failed must not slip into a write.
+  "no-coordinates",
 ] as const;
 
 export function buildBlocking(args: {

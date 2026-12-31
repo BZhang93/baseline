@@ -138,6 +138,14 @@ export async function planCalendarImport(
   );
   const categories = cats.categories;
 
+  // A write must not leave an event without coordinates (travel legs depend on them):
+  // a failed lookup at write time would otherwise slip through a reviewed dry run.
+  for (const t of tournaments) {
+    if (t.lat == null || t.long == null) {
+      issues.push({ kind: "no-coordinates", tour: t.tour, text: `${t.name}: no coordinates for ${t.city}, ${t.country}` });
+    }
+  }
+
   // The dry run applies the same validator a write uses, so a failure shows up now.
   const validation = validateLoadedData({ categories, tournaments, rankings: [] }, { expectedSeason: opts.season });
 

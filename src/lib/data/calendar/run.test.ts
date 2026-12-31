@@ -238,6 +238,29 @@ describe("failures that must not crash or mislead", () => {
     expect(report.diff.added.length).toBeGreaterThan(0);
   });
 
+  it("blocks a write when a lookup failed and an event would have no coordinates", async () => {
+    const f = fakeFetch({ noCoords: true });
+    const run = (accept?: string[]) =>
+      planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small, accept }, deps({ fetchFn: f }));
+    const blocked = await run();
+    expect(blocked.report.blocking.join(" ")).toContain("[no-coordinates]");
+    expect((await run(["no-coordinates"])).report.blocking.join(" ")).not.toContain("[no-coordinates]");
+  });
+
+  it("a re-run fills in coordinates that an earlier write left empty", async () => {
+    const first = await planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small }, deps());
+    const stored: ExistingEvent[] = first.writes.tournaments.map((t) => ({
+      id: t.name, name: t.name, tour: t.tour, tier: t.tier, city: t.city, country: t.country,
+      countryCode: t.countryCode ?? null, lat: null, long: null, surface: t.surface,
+      startDate: t.startDate, endDate: t.endDate, drawSize: t.drawSize, entryDeadline: null, scheduleCount: 0,
+    }));
+    const again = await planCalendarImport({ season: 2027, tours: ["atp"], minEvents: small }, deps({ existing: stored }));
+    expect(again.report.diff.added).toHaveLength(0);
+    expect(again.report.diff.changed.length).toBe(stored.length);
+    expect(again.report.diff.changed[0].changes.map((c) => c.field)).toEqual(["coordinates"]);
+    expect(again.writes.tournaments.every((t) => t.lat != null && t.long != null)).toBe(true);
+  });
+
   it("a failure saving the raw page stops the run with its own message, not a page-error", async () => {
     const d = deps();
     d.saveSnapshot = () => {

@@ -50,6 +50,7 @@ export type IssueKind =
   | "no-country-code"
   | "out-of-season"
   | "possible-rename"
+  | "no-coordinates"
   | "page-error";
 
 export interface CalendarIssue {
@@ -72,6 +73,8 @@ const MONTH_NAMES = [
 const TEAM_LABEL = /^(davis cup|united cup|laver cup|billie jean king cup|bjk cup|hopman cup|atp cup)/i;
 const FINALS_LABEL = /finals?\b/i;
 const SURFACE_LINE = /^(hard|clay|grass|carpet)\b/i;
+// Wikitable markup that must never end up inside an event name or location.
+const MARKUP_IN_TEXT = /[|]|=\s*["']|\browspan\b|\bcolspan\b|\bstyle\s*=/i;
 
 // Removes markup that confuses cell splitting: comments, references (whose
 // citations contain "|"), footnote and result-link templates.
@@ -124,7 +127,9 @@ function clean(s: string): string {
 function isAttrList(s: string): boolean {
   const text = s.trimEnd();
   if (text.trim() === "") return true;
-  const token = /\s*[\w-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"']+)/y;
+  // A quoted value must close before whitespace or the end; an unclosed quote is not
+  // an attribute, so malformed markup is never silently read as part of a name.
+  const token = /\s*[\w-]+\s*=\s*(?:"[^"]*"(?=\s|$)|'[^']*'(?=\s|$)|\S+)/y;
   let at = 0;
   while (at < text.length) {
     token.lastIndex = at;
@@ -374,6 +379,11 @@ export function parseCalendarPage(
         const rawName = lines[0] ?? "";
         const name = clean(rawName);
         const flat = lines.map(clean);
+        // Table markup inside a name means the cell was split wrongly. Never import it.
+        if (MARKUP_IN_TEXT.test(name) || MARKUP_IN_TEXT.test(flat[1] ?? "")) {
+          flag("unparsed-row", `Table markup inside an event name or location: ${flat[0].slice(0, 80)}`);
+          continue;
+        }
 
         // Team events and season finals are out of scope: report, never import.
         // The tier is never the first line, which is the event's name.

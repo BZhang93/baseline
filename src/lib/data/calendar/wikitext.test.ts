@@ -211,11 +211,31 @@ ${rows}
     expect(issues.some((i) => i.text.includes("Event not recognised"))).toBe(true);
   });
 
+  it("never lets malformed cell markup become part of an event name", () => {
+    // The closing quote of the style attribute is missing, as on some real pages.
+    const wt = table(
+      `| rowspan="2" |4 Jan\n| rowspan="2" style="background:#D4F1C5; |[[Alpha Open]]<br/>\n[[Doha]], Qatar<br/>\nATP 250<br/>\nHard –  – 32S`,
+    );
+    const { events } = parseCalendarPage(wt, ATP_PAGE, 2027);
+    for (const e of events) expect(e.displayName).not.toMatch(/rowspan|style|[|]|=/);
+  });
+
+  it("blocks an event whose name still contains table markup, instead of importing it", () => {
+    const wt = table(
+      `| |4 Jan\n| plain text with style=oops<br/>\n[[Doha]], Qatar<br/>\nATP 250<br/>\nHard –  – 32S`,
+    );
+    const { events, issues } = parseCalendarPage(wt, ATP_PAGE, 2027);
+    expect(events).toHaveLength(0);
+    expect(issues.some((i) => i.kind === "unparsed-row" && i.text.includes("Table markup"))).toBe(true);
+  });
+
   it("parses hostile attribute-like text quickly (no regex backtracking)", () => {
     const evil = "a=b ".repeat(20000) + "#";
+    const evilQuotes = 'a="b '.repeat(20000);
     const wt = table(`| rowspan="1" |4 Jan\n${event("Alpha Open", "ATP 250")}\n|-\n| ${evil}|text`);
     const t0 = Date.now();
     parseCalendarPage(wt, ATP_PAGE, 2027);
+    parseCalendarPage(table(`| rowspan="1" |4 Jan\n${event("Alpha Open", "ATP 250")}\n|-\n| ${evilQuotes}|text`), ATP_PAGE, 2027);
     expect(Date.now() - t0).toBeLessThan(2000);
   });
 
