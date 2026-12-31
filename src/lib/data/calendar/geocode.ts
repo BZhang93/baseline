@@ -20,21 +20,26 @@ export async function geocodeTitles(titles: string[], fetchFn: FetchFn): Promise
     const url =
       `${API}?action=query&prop=coordinates&colimit=max&redirects=1&format=json&formatversion=2` +
       `&titles=${encodeURIComponent(batch.join("|"))}`;
-    let res: Awaited<ReturnType<FetchFn>>;
-    let body: {
+    type Body = {
       query?: {
         normalized?: { from: string; to: string }[];
         redirects?: { from: string; to: string }[];
         pages?: { title: string; coordinates?: { lat: number; lon: number }[] }[];
       };
     };
-    try {
-      res = await fetchFn(url, { headers: HEADERS });
-      if (!res.ok) continue; // a failed lookup leaves the city "missing", which is flagged
-      body = (await res.json()) as typeof body;
-    } catch {
-      continue; // network or parse failure: same, the city stays "missing" and is flagged
+    // One retry for a transient failure (rate limit, dropped connection). A lookup
+    // that still fails leaves the city "missing", which is flagged and blocks a write.
+    let got: Body | null = null;
+    for (let attempt = 0; attempt < 2 && got === null; attempt++) {
+      try {
+        const res = await fetchFn(url, { headers: HEADERS });
+        if (res.ok) got = (await res.json()) as Body;
+      } catch {
+        got = null;
+      }
     }
+    if (got === null) continue;
+    const body: Body = got;
     const q = body.query;
     if (!q?.pages) continue;
     const resolved = new Map<string, string>(); // requested title -> final page title
@@ -60,10 +65,23 @@ export async function geocodeTitles(titles: string[], fetchFn: FetchFn): Promise
 }
 
 // Fills coordinates for events whose city was not in the database.
-export async function fillMissingGeo(planned: PlannedEvent[], fetchFn: FetchFn): Promise<PlannedEvent[]> {
+//  - `cached`: use only these saved results and make no request (a write uses what
+//    the reviewed dry run found, never a fresh lookup).
+//  - `record`: receives every result of a live lookup, so the dry run can save them.
+export async function fillMissingGeo(
+  planned: PlannedEvent[],
+  fetchFn: FetchFn,
+  opts: { cached?: Record<string, Coords>; record?: Record<string, Coords> } = {},
+): Promise<PlannedEvent[]> {
   const missing = planned.filter((p) => p.geoSource === "missing");
   if (missing.length === 0) return planned;
-  const coords = await geocodeTitles(missing.flatMap((p) => p.cityTitles), fetchFn);
+  let coords: Map<string, Coords>;
+  if (opts.cached) {
+    coords = new Map(Object.entries(opts.cached));
+  } else {
+    coords = await geocodeTitles(missing.flatMap((p) => p.cityTitles), fetchFn);
+    if (opts.record) for (const [title, c] of coords) opts.record[title] = c;
+  }
   return planned.map((p) => {
     if (p.geoSource !== "missing") return p;
     for (const title of p.cityTitles) {

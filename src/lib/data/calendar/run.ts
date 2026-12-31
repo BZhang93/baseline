@@ -6,7 +6,7 @@ import type { Tour } from "../../../generated/prisma/client";
 import type { CategoryInput, DataSource, TournamentInput } from "../types";
 import { CALENDAR_PAGES } from "./pages";
 import { fetchWikitext, type FetchFn, type PageSnapshot } from "./fetch";
-import { fillMissingGeo } from "./geocode";
+import { fillMissingGeo, type Coords } from "./geocode";
 import { makeGeoLookup, type GeoRow } from "./geo";
 import { buildCategories, planTournaments, type PlannedEvent } from "./plan";
 import {
@@ -45,6 +45,10 @@ export interface CalendarDeps {
   };
   /// Called with each fetched page so the raw text can be kept.
   saveSnapshot?(snapshot: PageSnapshot): void | Promise<void>;
+  /// Coordinate lookups. With `cached` set, no request is made and only these saved
+  /// results are used (a write must apply the coordinates a person reviewed). With
+  /// `cached` null the lookup is live and `save` receives the results.
+  geo?: { cached: Record<string, Coords> | null; save?(results: Record<string, Coords>): void };
 }
 
 export interface CalendarPlan {
@@ -115,7 +119,12 @@ export async function planCalendarImport(
   });
   issues.push(...plan.issues);
   let planned: PlannedEvent[] = plan.planned.filter((p) => wanted.includes(p.input.tour));
-  planned = await fillMissingGeo(planned, deps.fetchFn);
+  const looked: Record<string, Coords> = {};
+  planned = await fillMissingGeo(planned, deps.fetchFn, {
+    cached: deps.geo?.cached ?? undefined,
+    record: looked,
+  });
+  if (deps.geo?.save && Object.keys(looked).length > 0) deps.geo.save(looked);
 
   const existingCounts: Record<string, number> = {};
   for (const e of existing) existingCounts[e.tour] = (existingCounts[e.tour] ?? 0) + 1;

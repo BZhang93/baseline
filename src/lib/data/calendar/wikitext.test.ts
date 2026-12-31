@@ -154,13 +154,31 @@ ${rows}
   describe("a week cell that is not a plain date never lets the previous week's date stand", () => {
     const rows = (weekCell: string) =>
       table(`| |4 Jan\n${event("Alpha Open", "ATP 250")}\n|-\n| ${weekCell}\n${event("Beta Open", "ATP 250")}`);
-    for (const cell of ["TBD", "8–14", "{{nowrap|11 Jan}}", "{{dts|2027|1|11}}"]) {
+    for (const cell of ["TBD", "8–14", "{{dts|2027|1|11}}"]) {
       it(`flags "${cell}" instead of importing the event at the earlier date`, () => {
         const { events, issues } = parseCalendarPage(rows(cell), ATP_PAGE, 2027);
         expect(events.map((e) => e.displayName)).toEqual(["Alpha Open"]);
         expect(issues.some((i) => i.kind === "unparsed-row" && i.text.includes("was not understood"))).toBe(true);
       });
     }
+
+    it("reads a date wrapped in a display template ({{nowrap|...}})", () => {
+      const { events } = parseCalendarPage(rows("{{nowrap|11 Jan}}"), ATP_PAGE, 2027);
+      expect(events.map((e) => iso(e.startDate))).toEqual(["2027-01-04", "2027-01-11"]);
+    });
+
+    it("keeps a location that sits inside {{nowrap|...}}", () => {
+      const wt = table(`| |4 Jan\n| [[Zed Open]]<br/>\n{{nowrap|[[Winston-Salem, North Carolina|Winston-Salem]], United States}}<br/>\nATP 250<br/>\nHard –  – 48S`);
+      const { events, issues } = parseCalendarPage(wt, ATP_PAGE, 2027);
+      expect(issues).toEqual([]);
+      expect([events[0].city, events[0].countryName]).toEqual(["Winston-Salem", "United States"]);
+    });
+
+    it("does not mistake a short multi-line event cell for an unreadable week", () => {
+      const wt = table(`| |4 Jan\n${event("Alpha Open", "ATP 250")}\n|-\n| [[Mar Open]]<br/>\nNice, France<br/>\nATP 250`);
+      const { issues } = parseCalendarPage(wt, ATP_PAGE, 2027);
+      expect(issues.some((i) => i.text.includes("Week cell not understood"))).toBe(false);
+    });
 
     it("reads a linked date as a date", () => {
       const { events, issues } = parseCalendarPage(rows("[[11 January|11 Jan]]"), ATP_PAGE, 2027);

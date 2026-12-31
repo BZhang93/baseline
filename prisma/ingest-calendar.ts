@@ -15,7 +15,7 @@
 //
 // Runs where there is internet and database access (DIRECT_URL, like the seed).
 import "dotenv/config";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
@@ -29,7 +29,7 @@ import {
   planCalendarImport,
   type CalendarDeps,
 } from "../src/lib/data/calendar/run";
-import { formatReport } from "../src/lib/data/calendar/report";
+import { BLOCKING_KINDS, formatReport } from "../src/lib/data/calendar/report";
 
 // Strict flag parsing: "--flag value" and "--flag=value" both work, and an unknown
 // flag is an error, so a typo can never silently widen or change a run.
@@ -72,6 +72,12 @@ async function main() {
   }
   const write = args.has("--write");
   const accept = (arg("--accept") ?? "").split(",").map((k) => k.trim()).filter(Boolean);
+  const acceptable = BLOCKING_KINDS.filter((k) => k !== "page-error");
+  for (const k of accept) {
+    if (!(acceptable as readonly string[]).includes(k)) {
+      throw new Error(`--accept "${k}" is not a kind that can be accepted. Kinds: ${acceptable.join(", ")} (page-error cannot be accepted)`);
+    }
+  }
 
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL }),
@@ -81,8 +87,16 @@ async function main() {
   const snapDir = path.join(process.cwd(), ".ingest", "wikipedia", String(season));
   mkdirSync(snapDir, { recursive: true });
 
+  // A dry run looks coordinates up and saves them; a write uses only that saved file,
+  // so it applies the coordinates that were reviewed, never a fresh lookup.
+  const geoFile = path.join(snapDir, "geocode.json");
+
   const deps: CalendarDeps = {
-    fetchFn: (url, init) => fetch(url, init),
+    geo: write
+      ? { cached: existsSync(geoFile) ? JSON.parse(readFileSync(geoFile, "utf8")) : {} }
+      : { cached: null, save: (m) => writeFileSync(geoFile, JSON.stringify(m, null, 2)) },
+    // A stalled connection must not hang the run.
+    fetchFn: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(30_000) }),
     saveSnapshot: (s) => writeFileSync(path.join(snapDir, snapshotFileName(s)), s.wikitext),
     db: {
       async existingEvents(s) {
@@ -144,7 +158,10 @@ async function main() {
       return;
     }
     if (plan.report.blocking.length > 0) {
-      throw new Error("Refusing to write: the report has blocking problems (see above).");
+      const hint = plan.report.blocking.some((b) => b.includes("no-coordinates"))
+        ? "\nCoordinates come from the file the dry run saves; re-run the dry run first and review it."
+        : "";
+      throw new Error("Refusing to write: the report has blocking problems (see above)." + hint);
     }
     // Only the exact page revisions a person reviewed may be applied.
     const revisionProblems = checkReviewedRevisions(plan.report.revisions, parseRevisions(arg("--revisions")));

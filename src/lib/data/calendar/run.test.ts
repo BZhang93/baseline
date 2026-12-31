@@ -261,6 +261,53 @@ describe("failures that must not crash or mislead", () => {
     expect(again.writes.tournaments.every((t) => t.lat != null && t.long != null)).toBe(true);
   });
 
+  it("a write uses only the coordinates the dry run saved and makes no lookup", async () => {
+    const f = fakeFetch();
+    let lookups = 0;
+    const counting: FetchFn = async (url, init) => {
+      if (new URL(url).searchParams.get("action") === "query") lookups++;
+      return f(url, init);
+    };
+    // Dry run: live lookup, results saved.
+    let saved: Record<string, { lat: number; long: number }> = {};
+    const dry = await planCalendarImport(
+      { season: 2027, tours: ["atp"], minEvents: small },
+      { ...deps({ fetchFn: counting }), geo: { cached: null, save: (m) => (saved = m) } },
+    );
+    expect(lookups).toBeGreaterThan(0);
+    expect(Object.keys(saved).length).toBeGreaterThan(0);
+    expect(dry.report.blocking).toEqual([]);
+
+    // Write: only the saved file. No query is made, and the coordinates match.
+    lookups = 0;
+    const write = await planCalendarImport(
+      { season: 2027, tours: ["atp"], minEvents: small },
+      { ...deps({ fetchFn: counting }), geo: { cached: saved } },
+    );
+    expect(lookups).toBe(0);
+    expect(write.report.blocking).toEqual([]);
+    expect(write.writes.tournaments.map((t) => [t.lat, t.long])).toEqual(dry.writes.tournaments.map((t) => [t.lat, t.long]));
+
+    // With nothing saved, a write cannot invent coordinates: it blocks.
+    const empty = await planCalendarImport(
+      { season: 2027, tours: ["atp"], minEvents: small },
+      { ...deps({ fetchFn: counting }), geo: { cached: {} } },
+    );
+    expect(empty.report.blocking.join(" ")).toContain("[no-coordinates]");
+  });
+
+  it("retries a failed coordinate lookup once", async () => {
+    let calls = 0;
+    const flaky: FetchFn = async () => {
+      calls++;
+      if (calls === 1) throw new Error("blip");
+      return { ok: true, status: 200, json: async () => ({ query: { pages: [{ title: "X", coordinates: [{ lat: 1, lon: 2 }] }] } }) };
+    };
+    const m = await geocodeTitles(["X"], flaky);
+    expect(calls).toBe(2);
+    expect(m.get("X")).toEqual({ lat: 1, long: 2 });
+  });
+
   it("a failure saving the raw page stops the run with its own message, not a page-error", async () => {
     const d = deps();
     d.saveSnapshot = () => {

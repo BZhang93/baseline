@@ -82,6 +82,13 @@ export function stripNoise(wikitext: string): string {
   let s = wikitext.replace(/<!--[\s\S]*?-->/g, "");
   s = s.replace(/<ref\b[^>]*\/>/gi, "");
   s = s.replace(/<ref\b[^>]*>[\s\S]*?<\/ref>/gi, "");
+  // Display-only wrappers hold real content ({{nowrap|[[Winston-Salem]], United States}}):
+  // keep what is inside instead of dropping it with the other templates.
+  let unwrapped: string;
+  do {
+    unwrapped = s;
+    s = s.replace(/\{\{\s*(?:nowrap|nobr|small)\s*\|([^{}]*)\}\}/gi, "$1");
+  } while (s !== unwrapped);
   // Innermost templates first, repeated, so nested {{efn|{{cite|...}}}} goes too.
   let prev: string;
   do {
@@ -127,8 +134,9 @@ function clean(s: string): string {
 function isAttrList(s: string): boolean {
   const text = s.trimEnd();
   if (text.trim() === "") return true;
-  // A quoted value must close before whitespace or the end; an unclosed quote is not
-  // an attribute, so malformed markup is never silently read as part of a name.
+  // A quoted value must close before whitespace or the end. An unclosed quote with
+  // no spaces in it is still taken as one value (the \S+ branch); one with spaces is
+  // not an attribute, so malformed markup is never silently read as part of a name.
   const token = /\s*[\w-]+\s*=\s*(?:"[^"]*"(?=\s|$)|'[^']*'(?=\s|$)|\S+)/y;
   let at = 0;
   while (at < text.length) {
@@ -202,7 +210,7 @@ function looksLikeDateText(content: string): boolean {
     t.length > 0 &&
     t.length <= 40 &&
     !t.includes("[[") &&
-    !/<br/i.test(t.replace(/<br\s*\/?>/gi, "")) &&
+    !/<br/i.test(t) &&
     /\d/.test(t) &&
     /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(t)
   );

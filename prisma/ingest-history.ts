@@ -84,7 +84,11 @@ async function main() {
   try {
     let updated = 0;
     for (const [name, rank] of matched) {
-      const t = await prisma.tournament.findFirst({ where: { name }, select: { id: true } });
+      // Match name AND season: other seasons' events (e.g. a 2027 calendar import)
+      // can share a name, and the cutoff must land on the source event's own season.
+      const edition = tournaments.find((x) => x.name === name)?.edition;
+      if (edition == null) continue;
+      const t = await prisma.tournament.findFirst({ where: { name, edition }, select: { id: true } });
       if (!t) continue;
       await prisma.cutoff.upsert({
         where: { tournamentId: t.id },
